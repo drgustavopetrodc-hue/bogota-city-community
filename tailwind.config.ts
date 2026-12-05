@@ -1,1 +1,7 @@
-import type { Config } from "tailwindcss";rnconst config: Config = {rn  content: ["./src//*.{js,ts,jsx,tsx,mdx}"],rn  theme: { extend: {} },rn  plugins: [],rn};rnexport default config;
+import type { Config } from "tailwindcss";
+const config: Config = {
+  content: ["./src//*.{js,ts,jsx,tsx,mdx}"],
+  theme: { extend: {} },
+  plugins: [],
+};
+export default config;

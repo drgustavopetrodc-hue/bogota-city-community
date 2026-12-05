@@ -1,1 +1,28 @@
-import { NextAuthOptions } from "next-auth";rnimport DiscordProvider from "next-auth/providers/discord";rnrnexport const authOptions: NextAuthOptions = {rn  providers: [rn    DiscordProvider({rn      clientId: process.env.DISCORD_CLIENT_ID!,rn      clientSecret: process.env.DISCORD_CLIENT_SECRET!,rn      authorization: { params: { scope: "identify" } },rn    }),rn  ],rn  callbacks: {rn    async jwt({ token, account, profile }) {rn      if (account && profile) {rn        token.discordId = (profile as any).id;rn        token.discordTag = (profile as any).username;rn      }rn      return token;rn    },rn    async session({ session, token }) {rn      if (session.user) {rn        (session.user as any).discordId = token.discordId;rn        (session.user as any).discordTag = token.discordTag;rn      }rn      return session;rn    },rn  },rn  secret: process.env.NEXTAUTH_SECRET,rn};
+import { NextAuthOptions } from "next-auth";
+import DiscordProvider from "next-auth/providers/discord";
+rnexport const authOptions: NextAuthOptions = {
+  providers: [
+    DiscordProvider({
+      clientId: process.env.DISCORD_CLIENT_ID!,
+      clientSecret: process.env.DISCORD_CLIENT_SECRET!,
+      authorization: { params: { scope: "identify" } },
+    }),
+  ],
+  callbacks: {
+    async jwt({ token, account, profile }) {
+      if (account && profile) {
+        token.discordId = (profile as any).id;
+        token.discordTag = (profile as any).username;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      if (session.user) {
+        (session.user as any).discordId = token.discordId;
+        (session.user as any).discordTag = token.discordTag;
+      }
+      return session;
+    },
+  },
+  secret: process.env.NEXTAUTH_SECRET,
+};
