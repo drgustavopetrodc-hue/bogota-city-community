@@ -1,0 +1,1 @@
+const config = {rn  plugins: {rn    tailwindcss: {},rn    autoprefixer: {},rn  },rn};rnexport default config;

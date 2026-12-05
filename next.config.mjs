@@ -1,0 +1,1 @@
+/ @type {import("next").NextConfig} */rnconst nextConfig = {rn  images: {rn    remotePatterns: [rn      { protocol: "https", hostname: ".rbxcdn.com" },rn      { protocol: "https", hostname: "cdn.discordapp.com" },rn      { protocol: "https", hostname: "placehold.co" }rn    ]rn  }rn};rnexport default nextConfig;
