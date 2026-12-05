@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-rnasync function fetchRobloxAvatar(username: string): Promise {
+
+async function fetchRobloxAvatar(use
+ame: string): Promise {
   try {
     const userRes = await fetch("https://users.roblox.com/v1/usernames/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }),
+      body: JSON.stringify({ usernames: [use
+ame], excludeBannedUsers: true }),
     });
     const userData = await userRes.json();
     const userId = userData?.data?.[0]?.id;
@@ -20,7 +23,8 @@ rnasync function fetchRobloxAvatar(username: string): Promise {
     return "https://placehold.co/150x150/0f172a/f59e0b?text=ROBLOX";
   }
 }
-rnexport async function GET() {
+
+export async function GET() {
   const session = await getServerSession(authOptions);
   const discordId = (session?.user as any)?.discordId;
   if (!discordId) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -30,7 +34,8 @@ rnexport async function GET() {
   });
   return NextResponse.json({ citizen });
 }
-rnexport async function POST(req: Request) {
+
+export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   const discordId = (session?.user as any)?.discordId;
   const discordTag = (session?.user as any)?.discordTag || "Ciudadano";

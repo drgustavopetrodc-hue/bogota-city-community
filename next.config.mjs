@@ -1,6 +1,8 @@
-/ @type {import("next").NextConfig} */rnconst nextConfig = {
+/ @type {import("next").NextConfig} */
+const nextConfig = {
   images: {
-    remotePatterns: [
+    remotePatte
+s: [
       { protocol: "https", hostname: ".rbxcdn.com" },
       { protocol: "https", hostname: "cdn.discordapp.com" },
       { protocol: "https", hostname: "placehold.co" }

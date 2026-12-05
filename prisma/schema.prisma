@@ -1,20 +1,41 @@
 generator client {
   provider = "prisma-client-js"
 }
-rndatasource db {
+
+datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
-rnmodel Citizen {
+
+model Citizen {
   id              String        @id @default(cuid())
-  discordId       String        @uniquern  discordTag      Stringrn  robloxUsername  Stringrn  robloxAvatarUrl Stringrn  nuip            String        @uniquern  nombres         Stringrn  apellidos       Stringrn  fechaNacimiento Stringrn  lugarNacimiento Stringrn  estatura        Stringrn  rh              Stringrn  sexo            Stringrn  expedicion      Stringrn  efectivo        Int           @default(850000)
+  discordId       String        @unique
+  discordTag      String
+  robloxUsername  String
+  robloxAvatarUrl String
+  nuip            String        @unique
+  nombres         String
+  apellidos       String
+  fechaNacimiento String
+  lugarNacimiento String
+  estatura        String
+  rh              String
+  sexo            String
+  expedicion      String
+  efectivo        Int           @default(850000)
   banco           Int           @default(4250000)
   multas          Int           @default(0)
   createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAtrn  transacciones   Transaction[]
+  updatedAt       DateTime      @updatedAt
+  transacciones   Transaction[]
 }
-rnmodel Transaction {
+
+model Transaction {
   id         String   @id @default(cuid())
-  citizenId  Stringrn  citizen    Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
-  tipo       Stringrn  monto      Intrn  detalle    Stringrn  createdAt  DateTime @default(now())
+  citizenId  String
+  citizen    Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  tipo       String
+  monto      Int
+  detalle    String
+  createdAt  DateTime @default(now())
 }

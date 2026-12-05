@@ -1,6 +1,7 @@
 import { NextAuthOptions } from "next-auth";
 import DiscordProvider from "next-auth/providers/discord";
-rnexport const authOptions: NextAuthOptions = {
+
+export const authOptions: NextAuthOptions = {
   providers: [
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID!,
@@ -12,7 +13,8 @@ rnexport const authOptions: NextAuthOptions = {
     async jwt({ token, account, profile }) {
       if (account && profile) {
         token.discordId = (profile as any).id;
-        token.discordTag = (profile as any).username;
+        token.discordTag = (profile as any).use
+ame;
       }
       return token;
     },

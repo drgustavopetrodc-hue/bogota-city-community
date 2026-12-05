@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-rnexport async function POST(req: Request) {
+
+export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   const discordId = (session?.user as any)?.discordId;
   if (!discordId) return NextResponse.json({ error: "Sesion no valida." }, { status: 401 });
