@@ -28,21 +28,30 @@ async function fetchRoles(discordId: string): Promise<string[]> {
   const cached = cache.get(discordId);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.roles;
 
-  const token = process.env.DISCORD_BOT_TOKEN;
-  const guild = process.env.DISCORD_GUILD_ID;
-  if (!token || !guild) return [];
+  const token = process.env.DISCORD_BOT_TOKEN || process.env.TOKEN;
+  const guild = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
+  if (!token || !guild) {
+    console.error(
+      "Panel access is unavailable: configure DISCORD_BOT_TOKEN/TOKEN and DISCORD_GUILD_ID/GUILD_ID.",
+    );
+    return [];
+  }
 
   try {
     const response = await fetch(
       `https://discord.com/api/v10/guilds/${guild}/members/${discordId}`,
       { headers: { Authorization: `Bot ${token}` }, cache: "no-store" },
     );
-    const roles = response.ok
-      ? (((await response.json()) as { roles?: string[] }).roles ?? [])
-      : [];
+    if (!response.ok) {
+      console.error(`Discord member lookup failed with HTTP ${response.status}.`);
+      cache.set(discordId, { at: Date.now(), roles: [] });
+      return [];
+    }
+    const roles = ((await response.json()) as { roles?: string[] }).roles ?? [];
     cache.set(discordId, { at: Date.now(), roles });
     return roles;
-  } catch {
+  } catch (error) {
+    console.error("Discord member lookup failed:", error);
     return [];
   }
 }

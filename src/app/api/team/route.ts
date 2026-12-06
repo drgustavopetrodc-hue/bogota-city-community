@@ -36,6 +36,8 @@ async function fetchAvatar(id: string, token: string | undefined) {
           const ext = user.avatar.startsWith("a_") ? "gif" : "png";
           avatarUrl = `https://cdn.discordapp.com/avatars/${id}/${user.avatar}.${ext}?size=128`;
         }
+      } else {
+        console.error(`Discord avatar lookup for ${id} failed with HTTP ${response.status}.`);
       }
     } catch (error) {
       console.warn(`No se pudo consultar el avatar de Discord (${id}):`, error);
@@ -57,7 +59,10 @@ async function fetchAvatar(id: string, token: string | undefined) {
 }
 
 export async function GET() {
-  const token = process.env.DISCORD_BOT_TOKEN;
+  const token = process.env.DISCORD_BOT_TOKEN || process.env.TOKEN;
+  if (!token) {
+    console.error("Team avatars are using Discord defaults: configure DISCORD_BOT_TOKEN or TOKEN.");
+  }
   const entries = await Promise.all(
     TEAM_IDS.map(async (id) => [id, await fetchAvatar(id, token)] as const),
   );

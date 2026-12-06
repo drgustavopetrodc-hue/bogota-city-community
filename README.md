@@ -103,10 +103,12 @@ y almacenamiento persistente.
    El script inicia Next.js y el bot en el mismo servicio. Detén el despliegue
    anterior del bot antes de arrancar este, para evitar dos procesos conectados
    con el mismo token.
-2. Configura las variables de `.env.example` en el panel. `TOKEN` y
-   `DISCORD_BOT_TOKEN` son el token del bot; `GUILD_ID` y `DISCORD_GUILD_ID`
-   deben ser el ID del mismo servidor. Actualiza `NEXTAUTH_URL` y el callback
-   OAuth de Discord al dominio HTTPS del portal.
+2. Configura las variables de `.env.example` en el panel. `TOKEN` o
+   `DISCORD_BOT_TOKEN` debe contener el token del bot; `GUILD_ID` o
+   `DISCORD_GUILD_ID` debe ser el ID del servidor. La web utiliza esas variables
+   para cargar avatares y consultar los roles de acceso. Configura también los
+   IDs de rol `DISCORD_ROLE_*` que correspondan. Actualiza `NEXTAUTH_URL` y el
+   callback OAuth de Discord al dominio HTTPS del portal.
 3. Usa `DATABASE_URL=file:./bot/data/bot.db`. Conserva este archivo y el disco
    entre reinicios y despliegues. El archivo de base de datos no se incluye en
    Git para proteger los datos del servidor. El ZIP de despliegue preparado
