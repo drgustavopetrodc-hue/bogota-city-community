@@ -30,14 +30,15 @@ const TAU = Math.PI * 2;
 const MARGIN = 70;
 
 // Geometría del ala derecha (la izquierda es el espejo). Eje Y negativo = adelante.
-const UPPER_WING = new Path2D(
-  "M0 -3 C 8 -34, 40 -34, 33 -9 C 29 0, 12 3, 0 0 Z",
-);
-const LOWER_WING = new Path2D(
-  "M0 0 C 16 0, 31 6, 24 19 C 18 28, 4 22, 0 7 Z",
-);
-const SPOT_UPPER = new Path2D("M23 -17 a3 2.4 -30 1 0 .01 0 Z");
-const SPOT_LOWER = new Path2D("M16 14 a2.4 2 0 1 0 .01 0 Z");
+// Path2D solo existe en el navegador, por eso se crean dentro del efecto (no al importar el módulo).
+function createShapes() {
+  return {
+    upper: new Path2D("M0 -3 C 8 -34, 40 -34, 33 -9 C 29 0, 12 3, 0 0 Z"),
+    lower: new Path2D("M0 0 C 16 0, 31 6, 24 19 C 18 28, 4 22, 0 7 Z"),
+    spotUpper: new Path2D("M23 -17 a3 2.4 -30 1 0 .01 0 Z"),
+    spotLower: new Path2D("M16 14 a2.4 2 0 1 0 .01 0 Z"),
+  };
+}
 
 function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
@@ -72,6 +73,8 @@ export default function ButterflyBackground() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const { upper: UPPER_WING, lower: LOWER_WING, spotUpper: SPOT_UPPER, spotLower: SPOT_LOWER } =
+      createShapes();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let width = 0;
