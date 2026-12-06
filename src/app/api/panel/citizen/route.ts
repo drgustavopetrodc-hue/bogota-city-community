@@ -46,9 +46,9 @@ export async function GET(request: Request) {
     where: {
       OR: [
         ...(digits.length >= 3 ? [{ nuip: { contains: digits } }] : []),
-        { nombres: { contains: q, mode: "insensitive" as const } },
-        { apellidos: { contains: q, mode: "insensitive" as const } },
-        { robloxUsername: { contains: q, mode: "insensitive" as const } },
+        { nombres: { contains: q } },
+        { apellidos: { contains: q } },
+        { robloxUsername: { contains: q } },
       ],
     },
     select: publicSelect,

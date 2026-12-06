@@ -6,3 +6,7 @@ next-env.d.ts
 *.rar 
 node_modules 
 .next 
+bot/data/
+bot/node_modules/
+src/generated/prisma/
+!.env.example

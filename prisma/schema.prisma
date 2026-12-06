@@ -1,10 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
 }
 
 model Citizen {
@@ -35,13 +35,13 @@ model Citizen {
 }
 
 model Transaction {
-  id         String   @id @default(cuid())
-  citizenId  String
-  citizen    Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
-  tipo       String
-  monto      Int
-  detalle    String
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  citizenId String
+  citizen   Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  tipo      String
+  monto     Int
+  detalle   String
+  createdAt DateTime @default(now())
 }
 
 // Multas, capturas, antecedentes, comparendos y sanciones judiciales
@@ -49,8 +49,8 @@ model Registro {
   id          String   @id @default(cuid())
   citizenId   String
   citizen     Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
-  entidad     String   // PONAL | MOVILIDAD | CORTE
-  tipo        String   // MULTA | CAPTURA | ANTECEDENTE | COMPARENDO | SANCION
+  entidad     String // PONAL | MOVILIDAD | CORTE
+  tipo        String // MULTA | CAPTURA | ANTECEDENTE | COMPARENDO | SANCION
   descripcion String
   monto       Int      @default(0)
   estado      String   @default("ACTIVO") // ACTIVO | ANULADO
@@ -102,4 +102,286 @@ model AuditLog {
   accion    String
   detalle   String
   createdAt DateTime @default(now())
+}
+
+model BotConfig {
+  guild String
+  key   String
+  value String
+
+  @@id([guild, key])
+  @@map("config")
+}
+
+model BotEconomy {
+  guild        String
+  user         String
+  cash         Int    @default(0)
+  bank         Int    @default(0)
+  dirty        Int    @default(0)
+  last_work    Int    @default(0)
+  last_daily   Int    @default(0)
+  last_launder Int    @default(0)
+  last_casino  Int    @default(0)
+
+  @@id([guild, user])
+  @@map("eco")
+}
+
+model BotWarning {
+  id     Int    @id @default(autoincrement())
+  guild  String
+  user   String
+  mod    String
+  reason String
+  date   Int
+
+  @@map("warns")
+}
+
+model BotSanction {
+  id       Int    @id @default(autoincrement())
+  guild    String
+  user     String
+  mod      String
+  reason   String
+  nivel    Int
+  duracion Int
+  revocada Int    @default(0)
+  date     Int
+
+  @@map("sanciones")
+}
+
+model BotArrest {
+  id     Int    @id @default(autoincrement())
+  guild  String
+  user   String
+  mod    String
+  reason String
+  until  Int
+  active Int    @default(1)
+  date   Int
+  pj     Int    @default(1)
+
+  @@map("arrests")
+}
+
+model BotFine {
+  id     Int    @id @default(autoincrement())
+  guild  String
+  user   String
+  mod    String
+  amount Int
+  reason String
+  paid   Int    @default(0)
+  date   Int
+  pj     Int    @default(1)
+
+  @@map("fines")
+}
+
+model BotTicket {
+  id         Int     @id @default(autoincrement())
+  guild      String
+  channel    String
+  user       String
+  tipo       String
+  status     String
+  claimed_by String?
+  date       Int
+  vc         String?
+
+  @@map("tickets")
+}
+
+model BotVerification {
+  id     Int    @id @default(autoincrement())
+  guild  String
+  user   String
+  nombre String
+  edad   String
+  roblox String
+  motivo String
+  status String @default("pending")
+  date   Int
+
+  @@map("verifs")
+}
+
+model BotRoleRequest {
+  id     Int    @id @default(autoincrement())
+  guild  String
+  user   String
+  role   String
+  motivo String
+  status String @default("pending")
+  date   Int
+
+  @@map("role_requests")
+}
+
+model BotTicketIntake {
+  channel         String  @id
+  guild           String
+  user            String
+  tipo            String
+  motivo          String
+  hist            String  @default("[]")
+  datos           String  @default("{}")
+  resumen         String  @default("")
+  paso            Int     @default(0)
+  turnos          Int     @default(0)
+  listo           Int     @default(0)
+  resumen_enviado Int     @default(0)
+  ultimo          String?
+  via             String?
+  creado          Int?
+
+  @@map("ticket_intake")
+}
+
+model BotCedula {
+  guild       String
+  user        String
+  nombres     String
+  apellidos   String
+  nacimiento  String
+  lugar_nac   String
+  roblox_user String
+  roblox_id   String?
+  sexo        String
+  rh          String
+  estatura    String
+  nuip        String
+  expedida    Int
+  expira      Int
+  ciudad_exp  String?
+
+  @@id([guild, user])
+  @@index([guild, nuip])
+  @@index([guild, roblox_id])
+  @@map("cedulas")
+}
+
+model BotKnowledge {
+  id    Int    @id @default(autoincrement())
+  guild String
+  texto String
+  autor String
+  fecha Int
+
+  @@map("ia_conocimiento")
+}
+
+model BotTicketMember {
+  channel String
+  user    String
+
+  @@id([channel, user])
+  @@map("ticket_miembros")
+}
+
+model BotOpeningVote {
+  guild String
+  msg   String
+  user  String
+
+  @@id([guild, msg, user])
+  @@map("apertura_votes")
+}
+
+model BotSecuritySnapshot {
+  guild String  @id
+  data  String
+  prev  String?
+  ts    Int
+
+  @@map("seg_snap")
+}
+
+model BotDocument {
+  id     Int    @id @default(autoincrement())
+  guild  String
+  nombre String
+  tipo   String
+  texto  String
+  chars  Int
+  autor  String
+  fecha  Int
+
+  @@map("ia_docs")
+}
+
+model BotActiveCharacter {
+  guild String
+  user  String
+  slot  Int    @default(1)
+
+  @@id([guild, user])
+  @@map("pj_activo")
+}
+
+model BotCharacterCode {
+  codigo     String  @id
+  guild      String
+  creado_por String
+  para       String?
+  usado_por  String?
+  creado     Int
+  expira     Int
+  usado      Int?
+
+  @@map("pj2_codigos")
+}
+
+model BotItem {
+  id          Int    @id @default(autoincrement())
+  guild       String
+  nombre      String
+  emoji       String @default("")
+  descripcion String @default("")
+  precio      Int    @default(0)
+  usable      Int    @default(0)
+  uso         String @default("")
+  activo      Int    @default(1)
+  fecha       Int
+  stock       Int?
+  vendidos    Int    @default(0)
+
+  @@map("items")
+}
+
+model BotInventory {
+  guild    String
+  user     String
+  item_id  Int
+  cantidad Int    @default(0)
+
+  @@id([guild, user, item_id])
+  @@map("inventario")
+}
+
+model BotPurchase {
+  id       Int    @id @default(autoincrement())
+  guild    String
+  user     String
+  item_id  Int
+  nombre   String
+  cantidad Int
+  total    Int
+  fecha    Int
+
+  @@map("compras")
+}
+
+model BotJob {
+  guild  String
+  nombre String
+  rol    String
+  sueldo Int
+  creado Int?
+
+  @@id([guild, nombre])
+  @@map("trabajos")
 }

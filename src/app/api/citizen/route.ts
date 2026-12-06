@@ -1,8 +1,9 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
 
 const placeholderAvatar =
   "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";
@@ -127,18 +128,18 @@ export async function GET() {
     return NextResponse.json({ error: "No autenticado." }, { status: 401 });
   }
 
+  const guildId = await getSharedGuildId();
+  if (!guildId) {
+    return NextResponse.json(
+      { error: "Configura DISCORD_GUILD_ID para vincular los datos del bot." },
+      { status: 503 },
+    );
+  }
+
   try {
-    const citizen = await prisma.citizen.findUnique({
-      where: { discordId },
-      include: {
-        transacciones: { orderBy: { createdAt: "desc" }, take: 25 },
-        // Lo que generan los paneles institucionales (Ponal, Movilidad, Corte Suprema)
-        registros: { orderBy: { createdAt: "desc" }, take: 50 },
-        licencias: { orderBy: { createdAt: "desc" } },
-        vehiculos: { orderBy: { createdAt: "desc" } },
-        casos: { orderBy: { createdAt: "desc" }, take: 20 },
-      },
-    });
+    const citizen = await prisma.$transaction((tx) =>
+      syncSharedCitizen(tx, guildId, discordId),
+    );
     return NextResponse.json({ citizen });
   } catch (error) {
     console.error("No se pudo consultar el ciudadano:", error);
@@ -176,32 +177,80 @@ export async function POST(request: Request) {
 
   const nuip = input.nuip.replace(/[.\s-]/g, "");
   const avatarUrl = await fetchRobloxAvatar(input.robloxUsername);
+  const guildId = await getSharedGuildId();
+  if (!guildId) {
+    return NextResponse.json(
+      { error: "Configura DISCORD_GUILD_ID para vincular los datos del bot." },
+      { status: 503 },
+    );
+  }
 
   try {
-    const citizen = await prisma.citizen.create({
-      data: {
-        discordId,
-        discordTag: session.user.discordTag ?? session.user.name ?? "Ciudadano",
-        robloxUsername: input.robloxUsername,
-        robloxAvatarUrl: avatarUrl,
-        nuip,
-        nombres: input.nombres.toLocaleUpperCase("es-CO"),
-        apellidos: input.apellidos.toLocaleUpperCase("es-CO"),
-        fechaNacimiento: input.fechaNacimiento,
-        lugarNacimiento: input.lugarNacimiento.toLocaleUpperCase("es-CO"),
-        estatura: input.estatura.replace(",", "."),
-        rh: input.rh,
-        sexo: input.sexo,
-        expedicion: input.expedicion.toLocaleUpperCase("es-CO"),
-        transacciones: {
-          create: {
-            tipo: "ABONO",
-            monto: 4_250_000,
-            detalle: "Apertura de cuenta - bono ciudadano inicial",
-          },
+    const alreadyLinked = await prisma.$transaction((tx) =>
+      syncSharedCitizen(tx, guildId, discordId),
+    );
+    if (alreadyLinked) {
+      return NextResponse.json(
+        { error: "Ya tienes una cedula vinculada al bot. Recarga tus datos." },
+        { status: 409 },
+      );
+    }
+
+    const citizen = await prisma.$transaction(async (tx) => {
+      const accounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
+        Prisma.sql`SELECT cash, bank FROM eco
+          WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1`,
+      );
+      const account = accounts[0] ?? null;
+      const cash = account?.cash ?? 850_000;
+      const bank = account?.bank ?? 4_250_000;
+      const nombres = input.nombres.toLocaleUpperCase("es-CO");
+      const apellidos = input.apellidos.toLocaleUpperCase("es-CO");
+      const citizen = await tx.citizen.create({
+        data: {
+          discordId,
+          discordTag: session.user.discordTag ?? session.user.name ?? "Ciudadano",
+          robloxUsername: input.robloxUsername,
+          robloxAvatarUrl: avatarUrl,
+          nuip,
+          nombres,
+          apellidos,
+          fechaNacimiento: input.fechaNacimiento,
+          lugarNacimiento: input.lugarNacimiento.toLocaleUpperCase("es-CO"),
+          estatura: input.estatura.replace(",", "."),
+          rh: input.rh,
+          sexo: input.sexo,
+          expedicion: input.expedicion.toLocaleUpperCase("es-CO"),
+          efectivo: cash,
+          banco: bank,
+          transacciones: account
+            ? undefined
+            : {
+                create: {
+                  tipo: "ABONO",
+                  monto: 4_250_000,
+                  detalle: "Apertura de cuenta - bono ciudadano inicial",
+                },
+              },
         },
-      },
-      include: { transacciones: true },
+        include: { transacciones: true },
+      });
+
+      if (!account) {
+        await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
+          VALUES (${guildId}, ${discordId}, ${cash}, ${bank})`);
+      }
+      const now = Date.now();
+      await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
+        (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
+         sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
+        VALUES (${guildId}, ${discordId}, ${nombres}, ${apellidos}, ${input.fechaNacimiento},
+         ${input.lugarNacimiento.toLocaleUpperCase("es-CO")}, ${input.robloxUsername},
+         ${null}, ${input.sexo}, ${input.rh}, ${input.estatura.replace(",", ".")},
+         ${nuip.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}, ${BigInt(now)},
+         ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},
+         ${input.expedicion.toLocaleUpperCase("es-CO")})`);
+      return citizen;
     });
     return NextResponse.json({ citizen }, { status: 201 });
   } catch (error) {

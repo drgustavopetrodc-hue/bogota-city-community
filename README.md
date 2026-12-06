@@ -1,33 +1,35 @@
 # Bogota City Community
 
 Portal ciudadano para el servidor de simulacion ER:LC. Incluye inicio de sesion
-con Discord, registro de ciudadanos y operaciones bancarias respaldadas por
-PostgreSQL.
+con Discord, registro de ciudadanos y operaciones bancarias compartidas con el
+bot mediante SQLite.
 
 ## Requisitos
 
-- Node.js 18.17 o posterior
-- PostgreSQL
+- Node.js 22.13 o posterior
+- SQLite con el adaptador `better-sqlite3` de Prisma; los datos se guardan en
+  `bot/data/bot.db`
 - Una aplicacion OAuth de Discord con el callback
   `http://localhost:3000/api/auth/callback/discord`
 
 ## Configuracion local
 
 1. Instala las dependencias con `npm install`.
-2. Crea un archivo `.env` en la raiz del proyecto:
+2. Copia `.env.example` a `.env` y configura las credenciales de Discord:
 
    ```env
-   DATABASE_URL="postgresql://usuario:contrasena@localhost:5432/bogota_city"
+   DATABASE_URL="file:./bot/data/bot.db"
    NEXTAUTH_URL="http://localhost:3000"
    NEXTAUTH_SECRET="genera-un-secreto-largo-y-aleatorio"
    DISCORD_CLIENT_ID="id-de-tu-aplicacion"
    DISCORD_CLIENT_SECRET="secreto-de-tu-aplicacion"
+   DISCORD_GUILD_ID="id-del-servidor"
    ```
 
 3. Sincroniza el esquema de Prisma y genera el cliente:
 
    ```bash
-   npx prisma db push
+   npm run db:sync
    npx prisma generate
    ```
 
@@ -72,8 +74,44 @@ DISCORD_ROLE_CORTE="id-del-rol"
 DISCORD_ROLE_ADMIN="id-del-rol"   # el admin entra a todos los paneles
 ```
 
-Después de actualizar el esquema de la base de datos ejecuta una vez, con tu `DATABASE_URL`:
+Después de actualizar el esquema de la base de datos, sincronízalo con:
 
 ```bash
-npx prisma db push
+npm run db:sync
 ```
+
+## Bot y portal en Bot-Hosting.net
+
+El bot y el portal usan el mismo archivo persistente `bot/data/bot.db` (SQLite).
+Las cédulas y los saldos del personaje principal se sincronizan entre ambos; las
+demás tablas del bot también quedan en ese archivo. El despliegue combinado
+requiere Node.js **22.13 o posterior** y almacenamiento persistente.
+
+1. Despliega este repositorio como una aplicación **Node.js** con Node.js 22.13
+   o posterior. Instala las dependencias (`npm install`) y construye el portal
+   (`npm run build`) antes de iniciar. Usa `npm start` como comando de inicio.
+   Prisma CLI es una dependencia de producción porque el arranque sincroniza el
+   esquema de la base de datos. Si actualizas desde un ZIP anterior, vuelve a
+   instalar las dependencias en el panel para que se aplique este cambio.
+   El script inicia Next.js y el bot en el mismo servicio. Detén el despliegue
+   anterior del bot antes de arrancar este, para evitar dos procesos conectados
+   con el mismo token.
+2. Configura las variables de `.env.example` en el panel. `TOKEN` y
+   `DISCORD_BOT_TOKEN` son el token del bot; `GUILD_ID` y `DISCORD_GUILD_ID`
+   deben ser el ID del mismo servidor. Actualiza `NEXTAUTH_URL` y el callback
+   OAuth de Discord al dominio HTTPS del portal.
+3. Usa `DATABASE_URL=file:./bot/data/bot.db`. Conserva este archivo y el disco
+   entre reinicios y despliegues. El archivo de base de datos no se incluye en
+   Git para proteger los datos del servidor. El ZIP de despliegue preparado
+   incluye la copia compartida `bot/data/bot.db`.
+4. Si el hosting ya tiene una base activa, conserva esa base y no la reemplaces
+   con la copia del ZIP sin guardar antes una copia de seguridad.
+5. Si el portal ya tenía datos en PostgreSQL, conserva su URL original como
+   `SOURCE_DATABASE_URL`, ejecuta `npm run db:sync` y luego
+   `npm run db:migrate:postgres`. La importación es aditiva (`INSERT OR IGNORE`):
+   no sobrescribe filas existentes en la base compartida. Retira
+   `SOURCE_DATABASE_URL` del panel al terminar.
+
+El comando de inicio ejecuta `prisma db push` antes de levantar los dos procesos.
+No se deben desplegar el bot y el portal como dos servicios aislados si usan el
+archivo SQLite: deben compartir el mismo volumen persistente.

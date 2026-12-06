@@ -1,0 +1,132 @@
+import { Prisma } from "@/generated/prisma/client";
+
+const citizenRelations = {
+  transacciones: { orderBy: { createdAt: "desc" as const }, take: 25 },
+  registros: { orderBy: { createdAt: "desc" as const }, take: 50 },
+  licencias: { orderBy: { createdAt: "desc" as const } },
+  vehiculos: { orderBy: { createdAt: "desc" as const } },
+  casos: { orderBy: { createdAt: "desc" as const }, take: 20 },
+};
+
+function formatNuip(value: string) {
+  return value.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+export function getSharedGuildId(): string | null {
+  return process.env.DISCORD_GUILD_ID || process.env.GUILD_ID || null;
+}
+
+export async function syncSharedCitizen(
+  tx: Prisma.TransactionClient,
+  guild: string,
+  discordId: string,
+) {
+  let citizen = await tx.citizen.findUnique({ where: { discordId } });
+  const botCedulas = await tx.$queryRaw<
+    Array<{
+      nombres: string;
+      apellidos: string;
+      nacimiento: string;
+      lugar_nac: string;
+      roblox_user: string;
+      roblox_id: string | null;
+      sexo: string;
+      rh: string;
+      estatura: string;
+      nuip: string;
+      expedida: number | bigint;
+      ciudad_exp: string | null;
+    }>
+  >(Prisma.sql`SELECT nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
+    sexo, rh, estatura, nuip, expedida, ciudad_exp FROM cedulas
+    WHERE guild = ${guild} AND user = ${discordId} LIMIT 1`);
+  const botCedula = botCedulas[0] ?? null;
+  const wallets = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
+    Prisma.sql`SELECT cash, bank FROM eco WHERE guild = ${guild} AND user = ${discordId} LIMIT 1`,
+  );
+  let wallet = wallets[0] ?? null;
+
+  if (!citizen && !botCedula) return null;
+
+  if (!citizen && botCedula) {
+    citizen = await tx.citizen.create({
+      data: {
+        discordId,
+        discordTag: "Ciudadano",
+        robloxUsername: botCedula.roblox_user,
+        robloxAvatarUrl: botCedula.roblox_id
+          ? `https://www.roblox.com/headshot-thumbnail/image?userId=${botCedula.roblox_id}&width=150&height=150&format=png`
+          : "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO",
+        nuip: botCedula.nuip.replace(/\D/g, ""),
+        nombres: botCedula.nombres,
+        apellidos: botCedula.apellidos,
+        fechaNacimiento: botCedula.nacimiento,
+        lugarNacimiento: botCedula.lugar_nac,
+        estatura: botCedula.estatura,
+        rh: botCedula.rh,
+        sexo: botCedula.sexo,
+        expedicion: botCedula.ciudad_exp ?? "Bogotá D.C.",
+        efectivo: wallet?.cash ?? 0,
+        banco: wallet?.bank ?? 0,
+        createdAt: new Date(Number(botCedula.expedida)),
+        updatedAt: new Date(),
+      },
+    });
+  }
+
+  if (!citizen) return null;
+
+  if (botCedula) {
+    citizen = await tx.citizen.update({
+      where: { id: citizen.id },
+      data: {
+        robloxUsername: botCedula.roblox_user,
+        robloxAvatarUrl: botCedula.roblox_id
+          ? `https://www.roblox.com/headshot-thumbnail/image?userId=${botCedula.roblox_id}&width=150&height=150&format=png`
+          : "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO",
+        nuip: botCedula.nuip.replace(/\D/g, ""),
+        nombres: botCedula.nombres,
+        apellidos: botCedula.apellidos,
+        fechaNacimiento: botCedula.nacimiento,
+        lugarNacimiento: botCedula.lugar_nac,
+        estatura: botCedula.estatura,
+        rh: botCedula.rh,
+        sexo: botCedula.sexo,
+        expedicion: botCedula.ciudad_exp ?? "Bogotá D.C.",
+        updatedAt: new Date(),
+      },
+    });
+  }
+
+  if (!wallet) {
+    await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
+      VALUES (${guild}, ${discordId}, ${citizen.efectivo}, ${citizen.banco})
+      ON CONFLICT(guild, user) DO NOTHING`);
+  } else if (wallet.cash !== citizen.efectivo || wallet.bank !== citizen.banco) {
+    citizen = await tx.citizen.update({
+      where: { id: citizen.id },
+      data: {
+        efectivo: wallet.cash,
+        banco: wallet.bank,
+        updatedAt: new Date(),
+      },
+    });
+  }
+
+  if (!botCedula) {
+    const now = citizen.createdAt.getTime();
+    await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
+      (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
+       sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
+      VALUES (${guild}, ${discordId}, ${citizen.nombres}, ${citizen.apellidos},
+       ${citizen.fechaNacimiento}, ${citizen.lugarNacimiento}, ${citizen.robloxUsername},
+       ${null}, ${citizen.sexo}, ${citizen.rh}, ${citizen.estatura},
+       ${formatNuip(citizen.nuip)}, ${BigInt(now)}, ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},
+       ${citizen.expedicion})`);
+  }
+
+  return tx.citizen.findUnique({
+    where: { id: citizen.id },
+    include: citizenRelations,
+  });
+}

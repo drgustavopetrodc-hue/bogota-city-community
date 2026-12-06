@@ -1,7 +1,9 @@
+import { Prisma } from "@/generated/prisma/client";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
 
 type Action = "transferir" | "retirar" | "consignar";
 
@@ -47,11 +49,24 @@ export async function POST(request: Request) {
 
   const operation = accion as Action;
   const detail = typeof concepto === "string" ? concepto.trim().slice(0, 120) : "";
+  const guildId = getSharedGuildId();
+  if (!guildId) {
+    return NextResponse.json(
+      { error: "Configura DISCORD_GUILD_ID para vincular la economia del bot." },
+      { status: 503 },
+    );
+  }
 
   try {
     const citizen = await prisma.$transaction(async (tx) => {
-      const sender = await tx.citizen.findUnique({ where: { discordId } });
+      const sender = await syncSharedCitizen(tx, guildId, discordId);
       if (!sender) throw new OperationError("Debes emitir tu cedula antes de usar el banco.");
+      const senderAccounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
+        Prisma.sql`SELECT cash, bank FROM eco
+          WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1`,
+      );
+      const senderAccount = senderAccounts[0] ?? null;
+      if (!senderAccount) throw new OperationError("No se encontró la cuenta compartida.");
 
       if (operation === "transferir") {
         const receiverNuip = String(destinoNuip ?? "").replace(/[.\s-]/g, "");
@@ -60,21 +75,45 @@ export async function POST(request: Request) {
           throw new OperationError("No puedes transferirte a ti mismo.");
         }
 
-        const receiver = await tx.citizen.findUnique({
+        let receiver = await tx.citizen.findUnique({
           where: { nuip: receiverNuip },
         });
+        if (!receiver) {
+          const formattedNuip = receiverNuip.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+          const botReceivers = await tx.$queryRaw<Array<{ user: string }>>(
+            Prisma.sql`SELECT user FROM cedulas
+              WHERE guild = ${guildId} AND nuip = ${formattedNuip} LIMIT 1`,
+          );
+          const botReceiver = botReceivers[0] ?? null;
+          if (botReceiver) {
+            receiver = await syncSharedCitizen(tx, guildId, botReceiver.user);
+          }
+        }
         if (!receiver) throw new OperationError("No existe el ciudadano destinatario.");
 
-        const debit = await tx.citizen.updateMany({
-          where: { id: sender.id, banco: { gte: monto } },
-          data: { banco: { decrement: monto } },
-        });
-        if (debit.count !== 1) {
+        const receiverAccounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
+          Prisma.sql`SELECT cash, bank FROM eco
+            WHERE guild = ${guildId} AND user = ${receiver.discordId} LIMIT 1`,
+        );
+        const receiverAccount = receiverAccounts[0] ?? null;
+        if (!receiverAccount) throw new OperationError("No se encontró la cuenta destinataria.");
+
+        const debit = await tx.$executeRaw(
+          Prisma.sql`UPDATE eco SET bank = bank - ${monto}
+            WHERE guild = ${guildId} AND user = ${discordId} AND bank >= ${monto}`,
+        );
+        if (debit !== 1) {
           throw new OperationError("Fondos insuficientes en cuenta bancaria.");
         }
+        await tx.$executeRaw(Prisma.sql`UPDATE eco SET bank = bank + ${monto}
+          WHERE guild = ${guildId} AND user = ${receiver.discordId}`);
+        await tx.citizen.update({
+          where: { id: sender.id },
+          data: { banco: { decrement: monto }, updatedAt: new Date() },
+        });
         await tx.citizen.update({
           where: { id: receiver.id },
-          data: { banco: { increment: monto } },
+          data: { banco: { increment: monto }, updatedAt: new Date() },
         });
         await tx.transaction.createMany({
           data: [
@@ -93,13 +132,17 @@ export async function POST(request: Request) {
           ],
         });
       } else if (operation === "retirar") {
-        const debit = await tx.citizen.updateMany({
-          where: { id: sender.id, banco: { gte: monto } },
-          data: { banco: { decrement: monto }, efectivo: { increment: monto } },
-        });
-        if (debit.count !== 1) {
+        const debit = await tx.$executeRaw(
+          Prisma.sql`UPDATE eco SET bank = bank - ${monto}, cash = cash + ${monto}
+            WHERE guild = ${guildId} AND user = ${discordId} AND bank >= ${monto}`,
+        );
+        if (debit !== 1) {
           throw new OperationError("Saldo insuficiente en el banco.");
         }
+        await tx.citizen.update({
+          where: { id: sender.id },
+          data: { banco: { decrement: monto }, efectivo: { increment: monto }, updatedAt: new Date() },
+        });
         await tx.transaction.create({
           data: {
             citizenId: sender.id,
@@ -109,13 +152,17 @@ export async function POST(request: Request) {
           },
         });
       } else {
-        const debit = await tx.citizen.updateMany({
-          where: { id: sender.id, efectivo: { gte: monto } },
-          data: { efectivo: { decrement: monto }, banco: { increment: monto } },
-        });
-        if (debit.count !== 1) {
+        const debit = await tx.$executeRaw(
+          Prisma.sql`UPDATE eco SET cash = cash - ${monto}, bank = bank + ${monto}
+            WHERE guild = ${guildId} AND user = ${discordId} AND cash >= ${monto}`,
+        );
+        if (debit !== 1) {
           throw new OperationError("Efectivo insuficiente en el bolsillo.");
         }
+        await tx.citizen.update({
+          where: { id: sender.id },
+          data: { efectivo: { decrement: monto }, banco: { increment: monto }, updatedAt: new Date() },
+        });
         await tx.transaction.create({
           data: {
             citizenId: sender.id,

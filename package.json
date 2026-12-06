@@ -2,19 +2,33 @@
   "name": "bogota-city-community",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
-    "start": "next start",
+    "start": "node scripts/start-all.js",
+    "start:site": "next start -H 0.0.0.0",
+    "db:sync": "prisma db push",
+    "db:link": "tsx scripts/sync-shared-data.ts",
+    "db:migrate:postgres": "node scripts/migrate-postgres-to-sqlite.js",
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@prisma/client": "^5.20.0",
+    "@napi-rs/canvas": "^1.2.0",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
     "html-to-image": "^1.11.13",
     "next": "14.2.15",
     "next-auth": "^4.24.10",
+    "pg": "^8.13.1",
+    "prisma": "^7.10.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "tsx": "^4.20.6"
   },
   "devDependencies": {
     "@types/node": "^20",
@@ -22,7 +36,6 @@
     "@types/react-dom": "^18",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.47",
-    "prisma": "^5.20.0",
     "tailwindcss": "^3.4.13",
     "typescript": "^5"
   }
