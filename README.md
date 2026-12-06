@@ -93,6 +93,8 @@ requiere Node.js **22.13 o posterior** y almacenamiento persistente.
    Prisma CLI es una dependencia de producción porque el arranque sincroniza el
    esquema de la base de datos. Si actualizas desde un ZIP anterior, vuelve a
    instalar las dependencias en el panel para que se aplique este cambio.
+   `package.json` autoriza los scripts de instalación necesarios de Prisma,
+   `better-sqlite3` y `esbuild`; no uses `--ignore-scripts` al instalar.
    El script inicia Next.js y el bot en el mismo servicio. Detén el despliegue
    anterior del bot antes de arrancar este, para evitar dos procesos conectados
    con el mismo token.
