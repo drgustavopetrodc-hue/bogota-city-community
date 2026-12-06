@@ -1,1 +1,146 @@
-import { NextResponse } from "next/server";rnimport { getServerSession } from "next-auth";rnimport { authOptions } from "@/lib/auth";rnimport { prisma } from "@/lib/prisma";rnrnexport async function POST(req: Request) {rn  const session = await getServerSession(authOptions);rn  const discordId = (session?.user as any)?.discordId;rn  if (!discordId) return NextResponse.json({ error: "Sesion no valida." }, { status: 401 });rnrn  const { accion, destinoNuip, monto, concepto } = await req.json();rn  const valor = Number(monto);rn  if (!valor || valor <= 0) return NextResponse.json({ error: "Monto invalido." }, { status: 400 });rnrn  try {rn    const actualizado = await prisma.$transaction(async (tx) => {rn      const emisor = await tx.citizen.findUnique({ where: { discordId } });rn      if (!emisor) throw new Error("Debes emitir tu cedula antes de usar el banco.");rnrn      if (accion === "transferir") {rn        if (!destinoNuip) throw new Error("Ingresa el NUIP del destinatario.");rn        if (destinoNuip === emisor.nuip) throw new Error("No puedes transferirte a ti mismo.");rn        if (emisor.banco < valor) throw new Error("Fondos insuficientes en cuenta bancaria.");rn        const receptor = await tx.citizen.findUnique({ where: { nuip: destinoNuip.trim() } });rn        if (!receptor) throw new Error("No existe ningun ciudadano con C.C. " + destinoNuip);rnrn        await tx.citizen.update({ where: { id: emisor.id }, data: { banco: { decrement: valor } } });rn        await tx.citizen.update({ where: { id: receptor.id }, data: { banco: { increment: valor } } });rnrn        await tx.transaction.create({rn          data: {rn            citizenId: emisor.id,rn            tipo: "TRANSFERENCIA",rn            monto: -valor,rn            detalle: "Envio a " + receptor.nombres + " (" + receptor.nuip + ") - " + (concepto || "Transferencia"),rn          },rn        });rn        await tx.transaction.create({rn          data: {rn            citizenId: receptor.id,rn            tipo: "ABONO",rn            monto: valor,rn            detalle: "Recibido de " + emisor.nombres + " (" + emisor.nuip + ") - " + (concepto || "Transferencia"),rn          },rn        });rn      } else if (accion === "retirar") {rn        if (emisor.banco < valor) throw new Error("Saldo insuficiente en banco.");rn        await tx.citizen.update({ where: { id: emisor.id }, data: { banco: { decrement: valor }, efectivo: { increment: valor } } });rn        await tx.transaction.create({rn          data: { citizenId: emisor.id, tipo: "RETIRO ATM", monto: -valor, detalle: "Retiro ATM " + (concepto || "") },rn        });rn      } else if (accion === "consignar") {rn        if (emisor.efectivo < valor) throw new Error("Efectivo insuficiente en bolsillo.");rn        await tx.citizen.update({ where: { id: emisor.id }, data: { efectivo: { decrement: valor }, banco: { increment: valor } } });rn        await tx.transaction.create({rn          data: { citizenId: emisor.id, tipo: "CONSIGNACION", monto: valor, detalle: "Consignacion " + (concepto || "") },rn        });rn      }rnrn      return tx.citizen.findUnique({rn        where: { id: emisor.id },rn        include: { transacciones: { orderBy: { createdAt: "desc" }, take: 25 } },rn      });rn    });rnrn    return NextResponse.json({ citizen: actualizado });rn  } catch (err: any) {rn    return NextResponse.json({ error: err.message || "Error en operacion" }, { status: 400 });rn  }rn}
+import { getServerSession } from "next-auth";
+import { NextResponse } from "next/server";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+type Action = "transferir" | "retirar" | "consignar";
+
+class OperationError extends Error {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export async function POST(request: Request) {
+  const session = await getServerSession(authOptions);
+  const discordId = session?.user?.discordId;
+  if (!discordId) {
+    return NextResponse.json({ error: "Sesion no valida." }, { status: 401 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const value: unknown = await request.json();
+    if (!isRecord(value)) throw new Error("invalid body");
+    body = value;
+  } catch {
+    return NextResponse.json({ error: "La solicitud no es valida." }, { status: 400 });
+  }
+
+  const { accion, destinoNuip, concepto } = body;
+  const monto = Number(body.monto);
+  if (!["transferir", "retirar", "consignar"].includes(String(accion))) {
+    return NextResponse.json({ error: "Selecciona una operacion valida." }, { status: 400 });
+  }
+  if (!Number.isSafeInteger(monto) || monto <= 0) {
+    return NextResponse.json(
+      { error: "El monto debe ser un numero entero mayor que cero." },
+      { status: 400 },
+    );
+  }
+  if (concepto !== undefined && typeof concepto !== "string") {
+    return NextResponse.json({ error: "El concepto no es valido." }, { status: 400 });
+  }
+  if (typeof destinoNuip !== "undefined" && typeof destinoNuip !== "string") {
+    return NextResponse.json({ error: "El NUIP destinatario no es valido." }, { status: 400 });
+  }
+
+  const operation = accion as Action;
+  const detail = typeof concepto === "string" ? concepto.trim().slice(0, 120) : "";
+
+  try {
+    const citizen = await prisma.$transaction(async (tx) => {
+      const sender = await tx.citizen.findUnique({ where: { discordId } });
+      if (!sender) throw new OperationError("Debes emitir tu cedula antes de usar el banco.");
+
+      if (operation === "transferir") {
+        const receiverNuip = String(destinoNuip ?? "").replace(/[.\s-]/g, "");
+        if (!receiverNuip) throw new OperationError("Ingresa el NUIP del destinatario.");
+        if (receiverNuip === sender.nuip) {
+          throw new OperationError("No puedes transferirte a ti mismo.");
+        }
+
+        const receiver = await tx.citizen.findUnique({
+          where: { nuip: receiverNuip },
+        });
+        if (!receiver) throw new OperationError("No existe el ciudadano destinatario.");
+
+        const debit = await tx.citizen.updateMany({
+          where: { id: sender.id, banco: { gte: monto } },
+          data: { banco: { decrement: monto } },
+        });
+        if (debit.count !== 1) {
+          throw new OperationError("Fondos insuficientes en cuenta bancaria.");
+        }
+        await tx.citizen.update({
+          where: { id: receiver.id },
+          data: { banco: { increment: monto } },
+        });
+        await tx.transaction.createMany({
+          data: [
+            {
+              citizenId: sender.id,
+              tipo: "TRANSFERENCIA",
+              monto: -monto,
+              detalle: `Envio a ${receiver.nombres} (${receiver.nuip})${detail ? ` - ${detail}` : ""}`,
+            },
+            {
+              citizenId: receiver.id,
+              tipo: "ABONO",
+              monto,
+              detalle: `Recibido de ${sender.nombres} (${sender.nuip})${detail ? ` - ${detail}` : ""}`,
+            },
+          ],
+        });
+      } else if (operation === "retirar") {
+        const debit = await tx.citizen.updateMany({
+          where: { id: sender.id, banco: { gte: monto } },
+          data: { banco: { decrement: monto }, efectivo: { increment: monto } },
+        });
+        if (debit.count !== 1) {
+          throw new OperationError("Saldo insuficiente en el banco.");
+        }
+        await tx.transaction.create({
+          data: {
+            citizenId: sender.id,
+            tipo: "RETIRO ATM",
+            monto: -monto,
+            detalle: `Retiro ATM${detail ? ` - ${detail}` : ""}`,
+          },
+        });
+      } else {
+        const debit = await tx.citizen.updateMany({
+          where: { id: sender.id, efectivo: { gte: monto } },
+          data: { efectivo: { decrement: monto }, banco: { increment: monto } },
+        });
+        if (debit.count !== 1) {
+          throw new OperationError("Efectivo insuficiente en el bolsillo.");
+        }
+        await tx.transaction.create({
+          data: {
+            citizenId: sender.id,
+            tipo: "CONSIGNACION",
+            monto,
+            detalle: `Consignacion${detail ? ` - ${detail}` : ""}`,
+          },
+        });
+      }
+
+      return tx.citizen.findUnique({
+        where: { id: sender.id },
+        include: { transacciones: { orderBy: { createdAt: "desc" }, take: 25 } },
+      });
+    });
+
+    return NextResponse.json({ citizen });
+  } catch (error) {
+    if (error instanceof OperationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    console.error("No se pudo completar la operacion bancaria:", error);
+    return NextResponse.json(
+      { error: "No se pudo completar la operacion. Intenta de nuevo." },
+      { status: 500 },
+    );
+  }
+}

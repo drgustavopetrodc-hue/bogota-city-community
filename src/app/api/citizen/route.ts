@@ -1,1 +1,213 @@
-import { NextResponse } from "next/server";rnimport { getServerSession } from "next-auth";rnimport { authOptions } from "@/lib/auth";rnimport { prisma } from "@/lib/prisma";rnrnasync function fetchRobloxAvatar(username: string): Promise {rn  try {rn    const userRes = await fetch("https://users.roblox.com/v1/usernames/users", {rn      method: "POST",rn      headers: { "Content-Type": "application/json" },rn      body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }),rn    });rn    const userData = await userRes.json();rn    const userId = userData?.data?.[0]?.id;rn    if (!userId) return "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";rnrn    const thumbRes = await fetch(rn      "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=" + userId + "&size=150x150&format=Png&isCircular=false"rn    );rn    const thumbData = await thumbRes.json();rn    return thumbData?.data?.[0]?.imageUrl || "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";rn  } catch {rn    return "https://placehold.co/150x150/0f172a/f59e0b?text=ROBLOX";rn  }rn}rnrnexport async function GET() {rn  const session = await getServerSession(authOptions);rn  const discordId = (session?.user as any)?.discordId;rn  if (!discordId) return NextResponse.json({ error: "No autenticado" }, { status: 401 });rnrn  const citizen = await prisma.citizen.findUnique({rn    where: { discordId },rn    include: { transacciones: { orderBy: { createdAt: "desc" }, take: 25 } },rn  });rn  return NextResponse.json({ citizen });rn}rnrnexport async function POST(req: Request) {rn  const session = await getServerSession(authOptions);rn  const discordId = (session?.user as any)?.discordId;rn  const discordTag = (session?.user as any)?.discordTag || "Ciudadano";rn  if (!discordId) return NextResponse.json({ error: "Debes iniciar sesion con Discord." }, { status: 401 });rnrn  const existente = await prisma.citizen.findUnique({ where: { discordId } });rn  if (existente) {rn    return NextResponse.json({ error: "Tu cuenta de Discord ya posee una Cedula registrada." }, { status: 409 });rn  }rnrn  const body = await req.json();rn  const nuip = String(body.nuip || "").trim();rn  const nuipOcupado = await prisma.citizen.findUnique({ where: { nuip } });rn  if (nuipOcupado) {rn    return NextResponse.json({ error: "Ese NUIP ya pertenece a otro ciudadano." }, { status: 409 });rn  }rnrn  const avatarUrl = await fetchRobloxAvatar(body.robloxUsername || "");rn  const citizen = await prisma.citizen.create({rn    data: {rn      discordId,rn      discordTag,rn      robloxUsername: body.robloxUsername || "SinVincular",rn      robloxAvatarUrl: avatarUrl,rn      nuip,rn      nombres: String(body.nombres).toUpperCase().trim(),rn      apellidos: String(body.apellidos).toUpperCase().trim(),rn      fechaNacimiento: body.fechaNacimiento,rn      lugarNacimiento: String(body.lugarNacimiento).toUpperCase().trim(),rn      estatura: String(body.estatura).trim(),rn      rh: body.rh,rn      sexo: body.sexo,rn      expedicion: String(body.expedicion).toUpperCase().trim(),rn      transacciones: {rn        create: { tipo: "ABONO", monto: 4250000, detalle: "Apertura de Cuenta - Bono Ciudadano Inicial" },rn      },rn    },rn    include: { transacciones: true },rn  });rn  return NextResponse.json({ citizen });rn}
+import { Prisma } from "@prisma/client";
+import { getServerSession } from "next-auth";
+import { NextResponse } from "next/server";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const placeholderAvatar =
+  "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";
+const bloodTypes = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
+
+type CitizenInput = {
+  nuip: string;
+  robloxUsername: string;
+  nombres: string;
+  apellidos: string;
+  fechaNacimiento: string;
+  lugarNacimiento: string;
+  estatura: string;
+  rh: string;
+  sexo: string;
+  expedicion: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function readInput(value: unknown): CitizenInput | null {
+  if (!isRecord(value)) return null;
+
+  const fields = [
+    "nuip",
+    "robloxUsername",
+    "nombres",
+    "apellidos",
+    "fechaNacimiento",
+    "lugarNacimiento",
+    "estatura",
+    "rh",
+    "sexo",
+    "expedicion",
+  ] as const;
+
+  if (fields.some((field) => typeof value[field] !== "string")) return null;
+
+  return Object.fromEntries(
+    fields.map((field) => [field, (value[field] as string).trim()]),
+  ) as CitizenInput;
+}
+
+function validateInput(input: CitizenInput): string | null {
+  const nuipDigits = input.nuip.replace(/[.\s-]/g, "");
+  if (!/^\d{6,12}$/.test(nuipDigits)) {
+    return "El NUIP debe contener entre 6 y 12 digitos.";
+  }
+  if (!/^[\d.\s-]+$/.test(input.nuip)) return "El NUIP tiene un formato invalido.";
+  if (input.robloxUsername.length < 3 || input.robloxUsername.length > 20) {
+    return "Ingresa un usuario de Roblox valido.";
+  }
+  if (!input.nombres || input.nombres.length > 80) return "Ingresa nombres validos.";
+  if (!input.apellidos || input.apellidos.length > 80) {
+    return "Ingresa apellidos validos.";
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.fechaNacimiento) ||
+      Number.isNaN(Date.parse(`${input.fechaNacimiento}T00:00:00`))) {
+    return "Ingresa una fecha de nacimiento valida.";
+  }
+  if (!input.lugarNacimiento || input.lugarNacimiento.length > 100) {
+    return "Ingresa un lugar de nacimiento valido.";
+  }
+  const height = Number(input.estatura.replace(",", "."));
+  if (!Number.isFinite(height) || height < 0.5 || height > 2.5) {
+    return "La estatura debe estar entre 0,5 y 2,5 metros.";
+  }
+  if (!bloodTypes.includes(input.rh)) return "Selecciona un grupo sanguineo valido.";
+  if (!["M", "F"].includes(input.sexo)) return "Selecciona un sexo valido.";
+  if (!input.expedicion || input.expedicion.length > 100) {
+    return "Ingresa un lugar y fecha de expedicion validos.";
+  }
+  return null;
+}
+
+async function fetchRobloxAvatar(username: string): Promise<string> {
+  try {
+    const userResponse = await fetch(
+      "https://users.roblox.com/v1/usernames/users",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          usernames: [username],
+          excludeBannedUsers: true,
+        }),
+        cache: "no-store",
+      },
+    );
+    if (!userResponse.ok) throw new Error(`Roblox user lookup returned ${userResponse.status}`);
+
+    const userData = (await userResponse.json()) as {
+      data?: Array<{ id?: number }>;
+    };
+    const userId = userData.data?.[0]?.id;
+    if (!userId) return placeholderAvatar;
+
+    const thumbnailResponse = await fetch(
+      `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${userId}&size=150x150&format=Png&isCircular=false`,
+      { cache: "no-store" },
+    );
+    if (!thumbnailResponse.ok) {
+      throw new Error(`Roblox avatar lookup returned ${thumbnailResponse.status}`);
+    }
+
+    const thumbnailData = (await thumbnailResponse.json()) as {
+      data?: Array<{ imageUrl?: string }>;
+    };
+    return thumbnailData.data?.[0]?.imageUrl ?? placeholderAvatar;
+  } catch (error) {
+    console.warn("No se pudo obtener el avatar de Roblox:", error);
+    return placeholderAvatar;
+  }
+}
+
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  const discordId = session?.user?.discordId;
+  if (!discordId) {
+    return NextResponse.json({ error: "No autenticado." }, { status: 401 });
+  }
+
+  try {
+    const citizen = await prisma.citizen.findUnique({
+      where: { discordId },
+      include: { transacciones: { orderBy: { createdAt: "desc" }, take: 25 } },
+    });
+    return NextResponse.json({ citizen });
+  } catch (error) {
+    console.error("No se pudo consultar el ciudadano:", error);
+    return NextResponse.json(
+      { error: "No se pudo consultar el registro ciudadano." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const session = await getServerSession(authOptions);
+  const discordId = session?.user?.discordId;
+  if (!discordId) {
+    return NextResponse.json(
+      { error: "Debes iniciar sesion con Discord." },
+      { status: 401 },
+    );
+  }
+
+  let input: CitizenInput | null;
+  try {
+    input = readInput(await request.json());
+  } catch {
+    return NextResponse.json({ error: "El formulario no es valido." }, { status: 400 });
+  }
+  if (!input) {
+    return NextResponse.json({ error: "Completa todos los campos." }, { status: 400 });
+  }
+
+  const validationError = validateInput(input);
+  if (validationError) {
+    return NextResponse.json({ error: validationError }, { status: 400 });
+  }
+
+  const nuip = input.nuip.replace(/[.\s-]/g, "");
+  const avatarUrl = await fetchRobloxAvatar(input.robloxUsername);
+
+  try {
+    const citizen = await prisma.citizen.create({
+      data: {
+        discordId,
+        discordTag: session.user.discordTag ?? session.user.name ?? "Ciudadano",
+        robloxUsername: input.robloxUsername,
+        robloxAvatarUrl: avatarUrl,
+        nuip,
+        nombres: input.nombres.toLocaleUpperCase("es-CO"),
+        apellidos: input.apellidos.toLocaleUpperCase("es-CO"),
+        fechaNacimiento: input.fechaNacimiento,
+        lugarNacimiento: input.lugarNacimiento.toLocaleUpperCase("es-CO"),
+        estatura: input.estatura.replace(",", "."),
+        rh: input.rh,
+        sexo: input.sexo,
+        expedicion: input.expedicion.toLocaleUpperCase("es-CO"),
+        transacciones: {
+          create: {
+            tipo: "ABONO",
+            monto: 4_250_000,
+            detalle: "Apertura de cuenta - bono ciudadano inicial",
+          },
+        },
+      },
+      include: { transacciones: true },
+    });
+    return NextResponse.json({ citizen }, { status: 201 });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "El NUIP o la cuenta de Discord ya esta registrado." },
+        { status: 409 },
+      );
+    }
+    console.error("No se pudo registrar el ciudadano:", error);
+    return NextResponse.json(
+      { error: "No se pudo completar el registro. Intenta de nuevo." },
+      { status: 500 },
+    );
+  }
+}

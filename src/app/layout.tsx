@@ -1,1 +1,22 @@
-import type { Metadata } from "next";rnimport { Inter, JetBrains_Mono } from "next/font/google";rnimport "./globals.css";rnrnconst inter = Inter({ subsets: ["latin"], variable: "--font-inter" });rnconst mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });rnrnexport const metadata: Metadata = {rn  title: "Bogota City Community | Portal Ciudadano & Economia",rn  description: "Servidor Oficial de Rol en ER:LC",rn};rnrnexport default function RootLayout({ children }: { children: React.ReactNode }) {rn  return (rn    <html lang="es" className={inter.variable + " " + mono.variable}>rn      rn        {children}rn      rn    rn  );rn}
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Bogota City Community | Portal ciudadano y economia",
+  description: "Portal ciudadano oficial de Bogota City Community.",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <html lang="es">
+      <body className="min-h-screen bg-slate-950 text-slate-100 antialiased">
+        {children}
+      </body>
+    </html>
+  );
+}

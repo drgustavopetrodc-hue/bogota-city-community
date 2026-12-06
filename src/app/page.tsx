@@ -1,1 +1,595 @@
-"use client";rnrnimport React, { useEffect, useState } from "react";rnimport { SessionProvider, signIn, signOut, useSession } from "next-auth/react";rnrnfunction PortalContent() {rn  const { data: session, status } = useSession();rn  const [tab, setTab] = useState<"inicio" | "cedula" | "economia">("inicio");rn  const [citizen, setCitizen] = useState(null);rn  const [loading, setLoading] = useState(false);rn  const [mensaje, setMensaje] = useState<{ tipo: "ok" | "err"; texto: string } | null>(null);rn  const [copiado, setCopiado] = useState(false);rnrn  const [form, setForm] = useState({rn    nuip: "1.014.289.410",rn    robloxUsername: "",rn    apellidos: "",rn    nombres: "",rn    fechaNacimiento: "1999-04-20",rn    lugarNacimiento: "BOGOTA D.C.",rn    estatura: "1.76",rn    rh: "O+",rn    sexo: "M",rn    expedicion: "15-ENE-2018 BOGOTA D.C.",rn  });rnrn  const [tx, setTx] = useState({ destinoNuip: "", monto: "", concepto: "" });rnrn  useEffect(() => {rn    if (status === "authenticated") {rn      fetch("/api/citizen")rn        .then((r) => r.json())rn        .then((d) => {rn          if (d.citizen) setCitizen(d.citizen);rn        });rn    }rn  }, [status]);rnrn  const notificar = (tipo: "ok" | "err", texto: string) => {rn    setMensaje({ tipo, texto });rn    setTimeout(() => setMensaje(null), 4500);rn  };rnrn  const generarNuip = () => {rn    const n = Math.floor(1000000000 + Math.random() * 199999999).toLocaleString("es-CO");rn    setForm({ ...form, nuip: n });rn  };rnrn  const registrarCedula = async (e: React.FormEvent) => {rn    e.preventDefault();rn    setLoading(true);rn    const res = await fetch("/api/citizen", {rn      method: "POST",rn      headers: { "Content-Type": "application/json" },rn      body: JSON.stringify(form),rn    });rn    const data = await res.json();rn    setLoading(false);rn    if (!res.ok) return notificar("err", data.error);rn    setCitizen(data.citizen);rn    notificar("ok", "Cedula emitida y vinculada permanentemente a tu cuenta de Discord.");rn  };rnrn  const operarBanco = async (accion: "transferir" | "retirar" | "consignar") => {rn    setLoading(true);rn    const res = await fetch("/api/economy", {rn      method: "POST",rn      headers: { "Content-Type": "application/json" },rn      body: JSON.stringify({rn        accion,rn        destinoNuip: tx.destinoNuip,rn        monto: Number(tx.monto),rn        concepto: tx.concepto,rn      }),rn    });rn    const data = await res.json();rn    setLoading(false);rn    if (!res.ok) return notificar("err", data.error);rn    setCitizen(data.citizen);rn    setTx({ destinoNuip: "", monto: "", concepto: "" });rn    notificar("ok", "Operacion bancaria registrada en base de datos.");rn  };rnrn  const copiarCodigo = () => {rn    navigator.clipboard.writeText("BOGOTA26");rn    setCopiado(true);rn    setTimeout(() => setCopiado(false), 3000);rn  };rnrn  return (rn    rn      rn        rn        rn        rn      rnrn      rn        rn          rn            rn              Bogota City Communityrn            rn            Portal Ciudadano Unico - Autenticacion Discordrn          rnrn          rn            {(["inicio", "cedula", "economia"] as const).map((t) => (rn              <buttonrn                key={t}rn                onClick={() => setTab(t)}rn                className={"px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition " + (tab === t ? "bg-amber-500 text-slate-950" : "bg-slate-900 text-slate-300 hover:bg-slate-800")}rn              >rn                {t === "inicio" ? "Inicio" : t === "cedula" ? "Cedula" : "Economia"}rn              rn            ))}rn          rnrn          rn            {status === "authenticated" ? (rn              rn                <imgrn                  src={session.user?.image || "https://placehold.co/40x40"}rn                  alt="Discord"rn                  className="w-7 h-7 rounded-full border border-amber-400"rn                />rn                rn                  {session.user?.name}rn                  rn                    {citizen ? "C.C. " + citizen.nuip : "Sin Cedula"}rn                  rn                rn                <button onClick={() => signOut()} className="text-[11px] text-red-400 hover:text-red-300 font-bold ml-2">rn                  Salirrn                rn              rn            ) : (rn              <buttonrn                onClick={() => signIn("discord")}rn                className="px-4 py-2 bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-xs uppercase tracking-wider rounded-lg shadow transition"rn              >rn                Iniciar Sesion con Discordrn              rn            )}rn          rn        rn      rnrn      {mensaje && (rn        <divrn          className={"fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg border text-xs font-bold shadow-2xl " + (mensaje.tipo === "ok" ? "bg-slate-900 border-emerald-500 text-emerald-300" : "bg-slate-900 border-red-500 text-red-300")}rn        >rn          {mensaje.texto}rn        rn      )}rnrn      rn        {tab === "inicio" && (rn          rn            rn              rn                rn                  Emergency Response: Liberty Countyrn                rn                Bogota City Communityrn                rn                  Servidor oficial de simulacion colombiana. Inicia sesion con tu cuenta de Discord para registrar tu unica Cedula de Ciudadania y operar en el sistema bancario nacional.rn                rn                rn                  <arn                    href="roblox://placeId=2534724415&launchData=BOGOTA26"rn                    className="px-5 py-3 bg-[#7F1D1D] hover:bg-red-800 border border-amber-500/40 rounded-xl text-xs font-extrabold uppercase tracking-wider text-white"rn                  >rn                    Conectar Directo a Roblox ER:LCrn                  rn                  {status !== "authenticated" && (rn                    <buttonrn                      onClick={() => signIn("discord")}rn                      className="px-5 py-3 bg-[#5865F2] hover:bg-[#4752C4] rounded-xl text-xs font-extrabold uppercase tracking-wider text-white"rn                    >rn                      Vincular Discord Ahorarn                    rn                  )}rn                rn              rnrn              rn                rn                  Codigo Servidor Privadorn                rn                rn                  BOGOTA26rn                  <buttonrn                    onClick={copiarCodigo}rn                    className="px-4 py-2 bg-amber-500 text-slate-950 font-extrabold text-xs uppercase rounded-lg"rn                  >rn                    {copiado ? "Copiado!" : "Copiar"}rn                  rn                rn              rn            rnrn            rn              {[rn                { rol: "Fundador", nombre: "Dr. Alejandro Mendoza", cargo: "Presidente Corte Suprema" },rn                { rol: "Co-Fundador", nombre: "Sebastian Valderrama", cargo: "Administracion General" },rn                { rol: "Direccion", nombre: "Camilo Restrepo", cargo: "Director de Operaciones" },rn              ].map((f, i) => (rn                rn                  {f.rol}rn                  {f.nombre}rn                  {f.cargo}rn                rn              ))}rn            rn          rn        )}rnrn        {tab === "cedula" && (rn          rn            {status !== "authenticated" ? (rn              rn                Autenticacion Requeridarn                rn                  Para garantizar que cada ciudadano sea unico en el servidor, debes iniciar sesion con Discord antes de tramitar tu cedula.rn                rn                <buttonrn                  onClick={() => signIn("discord")}rn                  className="px-5 py-2.5 bg-[#5865F2] text-white font-bold text-xs uppercase rounded-lg"rn                >rn                  Iniciar Sesion con Discordrn                rn              rn            ) : (rn              rn                rn                  {citizen ? (rn                    rn                      rn                        Ciudadano Registrado y Verificadorn                      rn                      Tu identidad ya esta vinculada a Discordrn                      rn                        Por normativa constitucional, cada usuario de Discord posee un unico registro civil (NUIP {citizen.nuip}).rn                      rn                    rn                  ) : (rn                    rn                      rn                        Registro Civil Unicorn                        rn                          Generar NUIPrn                        rn                      rnrn                      rn                        <inputrn                          requiredrn                          placeholder="NUIP"rn                          value={form.nuip}rn                          onChange={(e) => setForm({ ...form, nuip: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono"rn                        />rn                        <inputrn                          requiredrn                          placeholder="Usuario de Roblox"rn                          value={form.robloxUsername}rn                          onChange={(e) => setForm({ ...form, robloxUsername: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"rn                        />rn                      rnrn                      rn                        <inputrn                          requiredrn                          placeholder="Apellidos"rn                          value={form.apellidos}rn                          onChange={(e) => setForm({ ...form, apellidos: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white uppercase"rn                        />rn                        <inputrn                          requiredrn                          placeholder="Nombres"rn                          value={form.nombres}rn                          onChange={(e) => setForm({ ...form, nombres: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white uppercase"rn                        />rn                      rnrn                      rn                        <inputrn                          type="date"rn                          requiredrn                          value={form.fechaNacimiento}rn                          onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"rn                        />rn                        <inputrn                          requiredrn                          placeholder="Lugar Nacimiento"rn                          value={form.lugarNacimiento}rn                          onChange={(e) => setForm({ ...form, lugarNacimiento: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white uppercase"rn                        />rn                      rnrn                      rn                        <inputrn                          requiredrn                          placeholder="Estatura"rn                          value={form.estatura}rn                          onChange={(e) => setForm({ ...form, estatura: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono"rn                        />rn                        <selectrn                          value={form.rh}rn                          onChange={(e) => setForm({ ...form, rh: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white"rn                        >rn                          {["O+", "O-", "A+", "A-", "B+", "AB+"].map((r) => (rn                            {r}rn                          ))}rn                        rn                        <selectrn                          value={form.sexo}rn                          onChange={(e) => setForm({ ...form, sexo: e.target.value })}rn                          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white"rn                        >rn                          Mrn                          Frn                        rn                      rnrn                      <buttonrn                        disabled={loading}rn                        type="submit"rn                        className="w-full py-3 bg-[#7F1D1D] hover:bg-red-800 text-white font-extrabold text-xs uppercase tracking-wider rounded-lg"rn                      >rn                        {loading ? "Registrando en Registraduria..." : "Emitir Cedula Unica"}rn                      rn                    rn                  )}rn                rnrn                rn                  rn                    rn                    rn                    rn                  rn                  rn                    rn                      REPUBLICA DE COLOMBIArn                      CEDULA DE CIUDADANIArn                    rn                    rn                      {citizen ? citizen.nuip : form.nuip}rn                    rn                  rnrn                  rn                    rn                      <imgrn                        src={citizen?.robloxAvatarUrl || "https://placehold.co/150x150/0f172a/f59e0b?text=ROBLOX"}rn                        alt="Avatar"rn                        className="w-24 h-28 object-cover rounded-lg border-2 border-slate-600 bg-slate-300"rn                      />rn                    rn                    rn                      APELLIDOSrn                      {(citizen ? citizen.apellidos : form.apellidos) || "---"}rn                      NOMBRESrn                      {(citizen ? citizen.nombres : form.nombres) || "---"}rn                      rn                        EST: {citizen ? citizen.estatura : form.estatura}rn                        RH: {citizen ? citizen.rh : form.rh}rn                        SEXO: {citizen ? citizen.sexo : form.sexo}rn                      rn                    rn                  rn                rn              rn            )}rn          rn        )}rnrn        {tab === "economia" && (rn          rn            {!citizen ? (rn              rn                Cuenta Bancaria No Disponiblern                rn                  Inicia sesion con Discord y emite tu Cedula de Ciudadania para abrir tu cuenta en el Banco de la Republica.rn                rn              rn            ) : (rn              rn                rn                  rn                    Efectivorn                    rn                      $ {citizen.efectivo.toLocaleString("es-CO")} COPrn                    rn                  rn                  rn                    Banco (C.C. {citizen.nuip})rn                    rn                      $ {citizen.banco.toLocaleString("es-CO")} COPrn                    rn                  rn                  rn                    Multas Judicialesrn                    rn                      $ {citizen.multas.toLocaleString("es-CO")} COPrn                    rn                  rn                rnrn                rn                  rn                    Operaciones en Linearn                    <inputrn                      placeholder="Cedula Destinatario (NUIP)"rn                      value={tx.destinoNuip}rn                      onChange={(e) => setTx({ ...tx, destinoNuip: e.target.value })}rn                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono"rn                    />rn                    <inputrn                      type="number"rn                      placeholder="Monto en COP"rn                      value={tx.monto}rn                      onChange={(e) => setTx({ ...tx, monto: e.target.value })}rn                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono"rn                    />rn                    <inputrn                      placeholder="Concepto"rn                      value={tx.concepto}rn                      onChange={(e) => setTx({ ...tx, concepto: e.target.value })}rn                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"rn                    />rn                    rn                      <buttonrn                        disabled={loading}rn                        onClick={() => operarBanco("transferir")}rn                        className="py-2 bg-amber-500 text-slate-950 font-extrabold text-xs uppercase rounded-lg"rn                      >rn                        Transferirrn                      rn                      <buttonrn                        disabled={loading}rn                        onClick={() => operarBanco("retirar")}rn                        className="py-2 bg-slate-800 text-white font-bold text-xs uppercase rounded-lg"rn                      >rn                        Retirarrn                      rn                      <buttonrn                        disabled={loading}rn                        onClick={() => operarBanco("consignar")}rn                        className="py-2 bg-[#7F1D1D] text-white font-bold text-xs uppercase rounded-lg"rn                      >rn                        Consignarrn                      rn                    rn                  rnrn                  rn                    Extracto Auditadorn                    rn                      {citizen.transacciones?.map((m: any) => (rn                        rn                          rn                            {m.detalle}rn                            {m.tipo}rn                          rn                          <span className={"font-mono font-bold " + (m.monto >= 0 ? "text-emerald-400" : "text-red-400")}>rn                            {m.monto >= 0 ? "+" : "-"} $ {Math.abs(m.monto).toLocaleString("es-CO")}rn                          rn                        rn                      ))}rn                    rn                  rn                rn              rn            )}rn          rn        )}rn      rn    rn  );rn}rnrnexport default function HomePage() {rn  return (rn    rn      rn    rn  );rn}
+"use client";
+
+import { SessionProvider, signIn, signOut, useSession } from "next-auth/react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+
+type Tab = "inicio" | "cedula" | "economia";
+type Message = { type: "success" | "error"; text: string };
+type Transaction = {
+  id: string;
+  tipo: string;
+  monto: number;
+  detalle: string;
+  createdAt: string;
+};
+type Citizen = {
+  nuip: string;
+  nombres: string;
+  apellidos: string;
+  robloxUsername: string;
+  robloxAvatarUrl: string;
+  fechaNacimiento: string;
+  lugarNacimiento: string;
+  estatura: string;
+  rh: string;
+  sexo: string;
+  expedicion: string;
+  efectivo: number;
+  banco: number;
+  multas: number;
+  transacciones: Transaction[];
+};
+type CitizenForm = {
+  nuip: string;
+  robloxUsername: string;
+  apellidos: string;
+  nombres: string;
+  fechaNacimiento: string;
+  lugarNacimiento: string;
+  estatura: string;
+  rh: string;
+  sexo: string;
+  expedicion: string;
+};
+type ApiResponse = { citizen?: Citizen; error?: string };
+
+const initialForm: CitizenForm = {
+  nuip: "",
+  robloxUsername: "",
+  apellidos: "",
+  nombres: "",
+  fechaNacimiento: "",
+  lugarNacimiento: "",
+  estatura: "",
+  rh: "O+",
+  sexo: "M",
+  expedicion: "",
+};
+
+const money = new Intl.NumberFormat("es-CO");
+
+async function readResponse(response: Response): Promise<ApiResponse> {
+  try {
+    return (await response.json()) as ApiResponse;
+  } catch {
+    return { error: "El servidor devolvio una respuesta invalida." };
+  }
+}
+
+function PortalContent() {
+  const { data: session, status } = useSession();
+  const [tab, setTab] = useState<Tab>("inicio");
+  const [citizen, setCitizen] = useState<Citizen | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [form, setForm] = useState(initialForm);
+  const [destinationNuip, setDestinationNuip] = useState("");
+  const [amount, setAmount] = useState("");
+  const [concept, setConcept] = useState("");
+
+  const notify = useCallback((type: Message["type"], text: string) => {
+    setMessage({ type, text });
+    window.setTimeout(() => setMessage(null), 4500);
+  }, []);
+
+  useEffect(() => {
+    if (status !== "authenticated") {
+      setCitizen(null);
+      return;
+    }
+
+    let active = true;
+    fetch("/api/citizen")
+      .then(async (response) => {
+        const data = await readResponse(response);
+        if (!response.ok) throw new Error(data.error ?? "No se pudo cargar tu registro.");
+        if (active) setCitizen(data.citizen ?? null);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          notify(
+            "error",
+            error instanceof Error ? error.message : "No se pudo cargar tu registro.",
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [status, notify]);
+
+  const generateNuip = () => {
+    setForm((current) => ({
+      ...current,
+      nuip: String(Math.floor(1_000_000_000 + Math.random() * 9_000_000_000)),
+    }));
+  };
+
+  const registerCitizen = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoading(true);
+    try {
+      const response = await fetch("/api/citizen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await readResponse(response);
+      if (!response.ok || !data.citizen) {
+        throw new Error(data.error ?? "No se pudo registrar la cedula.");
+      }
+      setCitizen(data.citizen);
+      notify("success", "Cedula emitida y vinculada a tu cuenta de Discord.");
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Error al registrar la cedula.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const operateBank = async (action: "transferir" | "retirar" | "consignar") => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/economy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accion: action,
+          destinoNuip: destinationNuip,
+          monto: Number(amount),
+          concepto: concept,
+        }),
+      });
+      const data = await readResponse(response);
+      if (!response.ok || !data.citizen) {
+        throw new Error(data.error ?? "No se pudo completar la operacion.");
+      }
+      setCitizen(data.citizen);
+      setDestinationNuip("");
+      setAmount("");
+      setConcept("");
+      notify("success", "Operacion bancaria registrada correctamente.");
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Error en la operacion bancaria.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const copyServerCode = async () => {
+    try {
+      await navigator.clipboard.writeText("BOGOTA26");
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 3000);
+    } catch {
+      notify("error", "No se pudo copiar el codigo en este navegador.");
+    }
+  };
+
+  const updateForm = (field: keyof CitizenForm, value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+  };
+
+  return (
+    <main className="mx-auto min-h-screen max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+      <header className="mb-8 flex flex-col gap-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-xl sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-amber-400">
+            Bogota City Community
+          </p>
+          <p className="mt-1 text-sm text-slate-400">Portal ciudadano y economia</p>
+        </div>
+        <nav aria-label="Secciones" className="flex flex-wrap gap-2">
+          {(["inicio", "cedula", "economia"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setTab(item)}
+              aria-current={tab === item ? "page" : undefined}
+              className={`rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                tab === item
+                  ? "bg-amber-500 text-slate-950"
+                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              {item === "inicio" ? "Inicio" : item === "cedula" ? "Cedula" : "Economia"}
+            </button>
+          ))}
+        </nav>
+        <div className="flex items-center gap-3">
+          {status === "loading" ? (
+            <span className="text-sm text-slate-400">Comprobando sesion...</span>
+          ) : session ? (
+            <>
+              {session.user?.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={session.user.image}
+                  alt=""
+                  className="h-9 w-9 rounded-full border border-amber-400"
+                />
+              )}
+              <div className="min-w-0">
+                <p className="max-w-40 truncate text-sm font-bold">
+                  {session.user?.name ?? session.user?.discordTag}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {citizen ? `C.C. ${citizen.nuip}` : "Sin cedula"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => signOut()}
+                className="rounded-lg px-3 py-2 text-xs font-bold text-red-300 hover:bg-slate-800"
+              >
+                Salir
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => signIn("discord")}
+              className="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#4752C4]"
+            >
+              Iniciar sesion con Discord
+            </button>
+          )}
+        </div>
+      </header>
+
+      {message && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border bg-slate-900 px-4 py-3 text-sm shadow-2xl ${
+            message.type === "success"
+              ? "border-emerald-500 text-emerald-300"
+              : "border-red-500 text-red-300"
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      {tab === "inicio" && (
+        <section className="grid gap-6 lg:grid-cols-[1fr_19rem]">
+          <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 p-7 sm:p-10">
+            <p className="mb-3 text-sm font-bold uppercase tracking-widest text-amber-400">
+              Emergency Response: Liberty County
+            </p>
+            <h1 className="text-3xl font-black text-white sm:text-5xl">
+              Bogota City Community
+            </h1>
+            <p className="mt-5 max-w-2xl leading-7 text-slate-300">
+              Servidor de simulacion colombiana. Inicia sesion con Discord para
+              registrar tu cedula unica y acceder al sistema bancario ciudadano.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href="roblox://placeId=2534724415&launchData=BOGOTA26"
+                className="rounded-xl border border-amber-500/40 bg-red-900 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-red-800"
+              >
+                Conectar a Roblox ER:LC
+              </a>
+              {!session && status !== "loading" && (
+                <button
+                  type="button"
+                  onClick={() => signIn("discord")}
+                  className="rounded-xl bg-[#5865F2] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#4752C4]"
+                >
+                  Vincular Discord
+                </button>
+              )}
+            </div>
+          </div>
+          <aside className="space-y-4">
+            <div className="rounded-2xl border border-amber-500/30 bg-slate-900 p-5">
+              <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                Codigo del servidor
+              </p>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span className="font-mono text-2xl font-black text-amber-400">BOGOTA26</span>
+                <button
+                  type="button"
+                  onClick={copyServerCode}
+                  className="rounded-lg bg-amber-500 px-3 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400"
+                >
+                  {copied ? "Copiado" : "Copiar"}
+                </button>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+              <h2 className="font-bold text-white">Equipo comunitario</h2>
+              <ul className="mt-4 space-y-4 text-sm">
+                <li>
+                  <p className="font-semibold text-amber-300">Fundador</p>
+                  <p className="text-slate-300">Dr. Alejandro Mendoza</p>
+                </li>
+                <li>
+                  <p className="font-semibold text-amber-300">Co-Fundador</p>
+                  <p className="text-slate-300">Sebastian Valderrama</p>
+                </li>
+                <li>
+                  <p className="font-semibold text-amber-300">Direccion</p>
+                  <p className="text-slate-300">Camilo Restrepo</p>
+                </li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+      )}
+
+      {tab === "cedula" && (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-8">
+          <h1 className="text-2xl font-black text-white">Cedula de ciudadania</h1>
+          {!session ? (
+            <div className="mt-5 rounded-xl border border-slate-700 bg-slate-950 p-5">
+              <p className="text-slate-300">
+                Inicia sesion con Discord antes de tramitar tu cedula unica.
+              </p>
+              <button
+                type="button"
+                onClick={() => signIn("discord")}
+                className="mt-4 rounded-lg bg-[#5865F2] px-4 py-2 text-sm font-bold text-white"
+              >
+                Iniciar sesion con Discord
+              </button>
+            </div>
+          ) : citizen ? (
+            <div className="mt-5 grid gap-6 md:grid-cols-[1fr_auto]">
+              <div className="rounded-xl border border-emerald-800 bg-emerald-950/30 p-5">
+                <p className="font-bold text-emerald-300">Ciudadano registrado</p>
+                <p className="mt-2 text-sm text-slate-300">
+                  Tu identidad esta vinculada a Discord. NUIP:{" "}
+                  <span className="font-mono font-bold text-white">{citizen.nuip}</span>
+                </p>
+                <p className="mt-3 text-lg font-bold text-white">
+                  {citizen.nombres} {citizen.apellidos}
+                </p>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={citizen.robloxAvatarUrl}
+                alt={`Avatar de Roblox de ${citizen.robloxUsername}`}
+                className="h-36 w-36 rounded-xl border border-slate-700 object-cover"
+              />
+            </div>
+          ) : (
+            <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_20rem]">
+              <form onSubmit={registerCitizen} className="space-y-4">
+                <div className="flex items-end gap-3">
+                  <label className="flex-1 text-sm font-semibold text-slate-300">
+                    NUIP
+                    <input
+                      required
+                      value={form.nuip}
+                      onChange={(event) => updateForm("nuip", event.target.value)}
+                      placeholder="Numero de identificacion"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={generateNuip}
+                    className="rounded-lg border border-amber-500/50 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-slate-800"
+                  >
+                    Generar
+                  </button>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label="Usuario de Roblox" value={form.robloxUsername} onChange={(value) => updateForm("robloxUsername", value)} required />
+                  <FormField label="Apellidos" value={form.apellidos} onChange={(value) => updateForm("apellidos", value)} required />
+                  <FormField label="Nombres" value={form.nombres} onChange={(value) => updateForm("nombres", value)} required />
+                  <FormField label="Fecha de nacimiento" type="date" value={form.fechaNacimiento} onChange={(value) => updateForm("fechaNacimiento", value)} required />
+                  <FormField label="Lugar de nacimiento" value={form.lugarNacimiento} onChange={(value) => updateForm("lugarNacimiento", value)} required />
+                  <FormField label="Estatura (m)" value={form.estatura} onChange={(value) => updateForm("estatura", value)} placeholder="1.75" required />
+                  <label className="text-sm font-semibold text-slate-300">
+                    Grupo sanguineo
+                    <select
+                      value={form.rh}
+                      onChange={(event) => updateForm("rh", event.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    >
+                      {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((type) => (
+                        <option key={type}>{type}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold text-slate-300">
+                    Sexo
+                    <select
+                      value={form.sexo}
+                      onChange={(event) => updateForm("sexo", event.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    >
+                      <option value="M">Masculino</option>
+                      <option value="F">Femenino</option>
+                    </select>
+                  </label>
+                  <FormField label="Expedicion" value={form.expedicion} onChange={(value) => updateForm("expedicion", value)} required />
+                </div>
+                <button
+                  disabled={loading}
+                  type="submit"
+                  className="w-full rounded-lg bg-red-900 py-3 text-sm font-extrabold uppercase tracking-wider text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? "Registrando..." : "Emitir cedula unica"}
+                </button>
+              </form>
+              <div className="rounded-xl border border-amber-500/30 bg-slate-950 p-5">
+                <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+                  Vista previa
+                </p>
+                <p className="mt-4 border-b border-slate-800 pb-3 text-sm font-bold">
+                  REPUBLICA DE COLOMBIA
+                  <br />
+                  CEDULA DE CIUDADANIA
+                </p>
+                <p className="mt-4 font-mono text-xl font-black text-white">
+                  {form.nuip || "NUIP"}
+                </p>
+                <p className="mt-4 text-xs text-slate-400">APELLIDOS</p>
+                <p className="font-bold text-white">{form.apellidos || "---"}</p>
+                <p className="mt-3 text-xs text-slate-400">NOMBRES</p>
+                <p className="font-bold text-white">{form.nombres || "---"}</p>
+                <p className="mt-3 text-xs text-slate-400">
+                  EST: {form.estatura || "---"} | RH: {form.rh} | SEXO: {form.sexo}
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "economia" && (
+        <section className="space-y-5">
+          <h1 className="text-2xl font-black text-white">Economia ciudadana</h1>
+          {!session ? (
+            <p className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-slate-300">
+              Inicia sesion con Discord para consultar tu cuenta.
+            </p>
+          ) : !citizen ? (
+            <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+              <p className="text-slate-300">
+                Primero registra tu cedula para abrir una cuenta bancaria.
+              </p>
+              <button
+                type="button"
+                onClick={() => setTab("cedula")}
+                className="mt-4 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950"
+              >
+                Tramitar cedula
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Balance label="Efectivo" value={citizen.efectivo} />
+                <Balance label={`Banco (C.C. ${citizen.nuip})`} value={citizen.banco} />
+                <Balance label="Multas judiciales" value={citizen.multas} />
+              </div>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+                  <h2 className="mb-4 font-bold text-white">Operaciones bancarias</h2>
+                  <div className="space-y-3">
+                    <label className="block text-sm text-slate-300">
+                      NUIP destinatario (solo transferencias)
+                      <input
+                        value={destinationNuip}
+                        onChange={(event) => setDestinationNuip(event.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+                      />
+                    </label>
+                    <label className="block text-sm text-slate-300">
+                      Monto en COP
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={amount}
+                        onChange={(event) => setAmount(event.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+                      />
+                    </label>
+                    <label className="block text-sm text-slate-300">
+                      Concepto (opcional)
+                      <input
+                        value={concept}
+                        onChange={(event) => setConcept(event.target.value)}
+                        maxLength={120}
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      />
+                    </label>
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <button disabled={loading} onClick={() => operateBank("transferir")} className="rounded-lg bg-amber-500 px-2 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-60">Transferir</button>
+                      <button disabled={loading} onClick={() => operateBank("retirar")} className="rounded-lg bg-slate-700 px-2 py-2 text-xs font-bold text-white disabled:opacity-60">Retirar</button>
+                      <button disabled={loading} onClick={() => operateBank("consignar")} className="rounded-lg bg-red-900 px-2 py-2 text-xs font-bold text-white disabled:opacity-60">Consignar</button>
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+                  <h2 className="mb-4 font-bold text-white">Extracto reciente</h2>
+                  {citizen.transacciones.length === 0 ? (
+                    <p className="text-sm text-slate-400">Aun no hay transacciones.</p>
+                  ) : (
+                    <ul className="max-h-96 divide-y divide-slate-800 overflow-y-auto">
+                      {citizen.transacciones.map((transaction) => (
+                        <li key={transaction.id} className="flex items-start justify-between gap-3 py-3">
+                          <div>
+                            <p className="text-sm font-semibold text-slate-200">{transaction.detalle}</p>
+                            <p className="mt-1 text-xs text-slate-500">{transaction.tipo}</p>
+                          </div>
+                          <span className={`shrink-0 font-mono text-sm font-bold ${transaction.monto >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                            {transaction.monto >= 0 ? "+" : "-"} $ {money.format(Math.abs(transaction.monto))}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
+
+function FormField({
+  label,
+  value,
+  onChange,
+  type = "text",
+  placeholder,
+  required = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  placeholder?: string;
+  required?: boolean;
+}) {
+  return (
+    <label className="text-sm font-semibold text-slate-300">
+      {label}
+      <input
+        type={type}
+        required={required}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+      />
+    </label>
+  );
+}
+
+function Balance({ label, value }: { label: string; value: number }) {
+  return (
+    <article className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+      <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="mt-2 text-2xl font-black text-amber-300">$ {money.format(value)} COP</p>
+    </article>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <SessionProvider>
+      <PortalContent />
+    </SessionProvider>
+  );
+}
