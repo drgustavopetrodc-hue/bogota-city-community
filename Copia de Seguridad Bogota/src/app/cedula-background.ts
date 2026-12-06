@@ -1,1 +1,0 @@
-export const CEDULA_BACKGROUND = "data:image/webp;base64,....";

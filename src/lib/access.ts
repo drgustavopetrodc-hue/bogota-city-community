@@ -71,22 +71,35 @@ export function fail(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
 
-type Guard =
-  | { ok: true; discordId: string; tag: string; access: PanelAccess }
-  | { ok: false; response: NextResponse };
+// Un solo tipo (no una unión): funciona igual con "strict": false.
+type Guard = {
+  ok: boolean;
+  response: NextResponse | null;
+  discordId: string;
+  tag: string;
+  access: PanelAccess;
+};
 
 /** Exige sesión y que el usuario tenga acceso a AL MENOS uno de los paneles indicados. */
 export async function requirePanel(panels: PanelId[]): Promise<Guard> {
+  const denied = (response: NextResponse): Guard => ({
+    ok: false,
+    response,
+    discordId: "",
+    tag: "",
+    access: NO_ACCESS,
+  });
+
   const session = await getServerSession(authOptions);
   const discordId = session?.user?.discordId;
-  if (!discordId) return { ok: false, response: fail("Inicia sesion con Discord.", 401) };
+  if (!discordId) return denied(fail("Inicia sesion con Discord.", 401));
 
   const access = await getAccess(discordId);
   if (!panels.some((panel) => access[panel])) {
-    return { ok: false, response: fail("No tienes permiso para esta accion.", 403) };
+    return denied(fail("No tienes permiso para esta accion.", 403));
   }
   const tag = session?.user?.discordTag ?? session?.user?.name ?? discordId;
-  return { ok: true, discordId, tag, access };
+  return { ok: true, response: null, discordId, tag, access };
 }
 
 export async function audit(actor: { tag: string; discordId: string }, accion: string, detalle: string) {
