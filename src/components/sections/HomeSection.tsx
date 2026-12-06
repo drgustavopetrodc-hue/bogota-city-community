@@ -2,16 +2,18 @@
 
 import { signIn } from "next-auth/react";
 import type { Session } from "next-auth";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Tab } from "@/lib/types";
 import { CheckIcon, CopyIcon, DiscordIcon, GamepadIcon, IdIcon, ShieldIcon, WalletIcon } from "../icons";
 
 const SERVER_CODE = "BOGOTA26";
 
 const TEAM = [
-  { role: "Presidente y diseñador Web", name: "Director Kim" },
-  { role: "Presidente", name: "Sebas" },
-  { role: "Vicepresidente", name: "Juan y Kevin" },
+  { role: "Presidente y diseñador Web", name: "Director Kim", discordId: "1335396733152264264" },
+  { role: "Presidente", name: "Sebas", discordId: "1405986938414174338" },
+  { role: "Vicepresidente", name: "Juan", discordId: "1424151377717891232" },
+  { role: "Vicepresidente", name: "Kevin", discordId: "1539408305930240061" },
+  { role: "Vicepresidente y diseñador del bot", name: "Monti", discordId: "908543532573282336" },
 ];
 
 export default function HomeSection({
@@ -26,6 +28,20 @@ export default function HomeSection({
   onError: (text: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/team")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { avatars?: Record<string, string> } | null) => {
+        if (active && data?.avatars) setAvatars(data.avatars);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const copyServerCode = async () => {
     try {
@@ -124,9 +140,19 @@ export default function HomeSection({
             <h2 className="font-display text-lg font-semibold text-white">Equipo comunitario</h2>
             <ul className="mt-4 space-y-4">
               {TEAM.map((member) => (
-                <li key={member.name} className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-butter-300/30 bg-butter-300/10 font-display text-base font-semibold text-butter-200">
-                    {member.name.charAt(0)}
+                <li key={member.discordId} className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-butter-300/40 bg-butter-300/10 font-display text-base font-semibold text-butter-200">
+                    {avatars[member.discordId] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatars[member.discordId]}
+                        alt={`Avatar de ${member.name}`}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      member.name.charAt(0)
+                    )}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-white">{member.name}</p>
