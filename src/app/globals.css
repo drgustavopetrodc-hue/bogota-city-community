@@ -1,3 +1,92 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #05070d;
+  /* Resplandor cálido arriba y un toque azul abajo: el fondo "respira" detrás de las mariposas */
+  background-image:
+    radial-gradient(1100px 600px at 15% -10%, rgba(251, 200, 21, 0.13), transparent 60%),
+    radial-gradient(900px 600px at 105% 20%, rgba(31, 79, 168, 0.22), transparent 60%),
+    radial-gradient(800px 500px at 50% 115%, rgba(193, 39, 45, 0.14), transparent 60%);
+  background-attachment: fixed;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(251, 200, 21, 0.35);
+  color: #fff;
+}
+
+/* Scrollbar discreta */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 200, 21, 0.35) transparent;
+}
+
+@layer components {
+  /* Superficie de vidrio: deja ver las mariposas pasar por detrás */
+  .glass {
+    @apply rounded-3xl border border-white/10 bg-ink-900/55 shadow-card backdrop-blur-xl;
+  }
+  .glass-soft {
+    @apply rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md;
+  }
+
+  .eyebrow {
+    @apply text-[0.68rem] font-bold uppercase tracking-[0.28em] text-butter-300;
+  }
+
+  .input {
+    @apply mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950/60 px-3.5 py-2.5 text-sm text-white
+      placeholder:text-slate-500 transition
+      focus:border-butter-400/70 focus:outline-none focus:ring-2 focus:ring-butter-400/25;
+  }
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wider text-slate-400;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-extrabold uppercase tracking-wider
+      transition duration-200 disabled:cursor-not-allowed disabled:opacity-60
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-300 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950;
+  }
+  .btn-primary {
+    @apply btn bg-gradient-to-b from-butter-300 to-butter-500 text-ink-950 shadow-glow hover:brightness-110 active:scale-[0.98];
+  }
+  .btn-ghost {
+    @apply btn border border-white/15 bg-white/5 text-slate-100 hover:bg-white/10;
+  }
+  .btn-danger {
+    @apply btn bg-bogota-red text-white hover:brightness-110;
+  }
+  .btn-discord {
+    @apply btn bg-[#5865F2] text-white hover:bg-[#4752C4];
+  }
+}
+
+/* Entrada escalonada de las secciones */
+.stagger > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 0.08s; }
+.stagger > *:nth-child(3) { animation-delay: 0.16s; }
+.stagger > *:nth-child(4) { animation-delay: 0.24s; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .stagger > * { animation: none; }
+}

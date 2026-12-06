@@ -39,3 +39,21 @@ PostgreSQL.
 
 Abre `http://localhost:3000`. Las operaciones de registro y economia requieren
 una sesion valida de Discord y una base de datos configurada.
+
+## Estructura del código
+
+```
+src/
+  app/            layout (fuentes + fondo de mariposas), page, estilos globales y API
+  components/
+    ButterflyBackground.tsx   fondo animado (canvas) de mariposas amarillas
+    Navigation.tsx            cabecera y barra inferior móvil
+    CitizenCard.tsx           credencial (posiciones calibradas sobre la imagen)
+    ui.tsx / icons.tsx        campos, avisos, estados vacíos e iconos
+    sections/                 Inicio, Cédula y Economía
+  hooks/useCitizen.ts         sesión, registro de cédula y operaciones bancarias
+  lib/                        tipos y funciones de formato
+```
+
+Para ajustar las mariposas, edita `ButterflyBackground.tsx` (cantidad: `target`,
+velocidad: `speed`, tamaño: `scale`). Los colores del sitio están en `tailwind.config.ts`.
