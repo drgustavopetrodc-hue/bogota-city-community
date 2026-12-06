@@ -35,6 +35,14 @@ client.once(Events.ClientReady, async () => {
   log.info(`✅ Bogota Community RP conectado como ${client.user.tag} · ${client.commands.size} comandos`);
   const servidores = client.guilds.cache.map((g) => `${g.name} (${g.id})`);
   log.info(`📌 El bot está en ${servidores.length} servidor(es): ${servidores.join(' | ') || 'ninguno'}`);
+  const sharedGuildId = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
+  if (process.env.DISCORD_GUILD_ID && process.env.GUILD_ID &&
+      process.env.DISCORD_GUILD_ID !== process.env.GUILD_ID) {
+    log.warn('⚠️ DISCORD_GUILD_ID y GUILD_ID son distintos; ambos deben tener el ID del mismo servidor.');
+  }
+  if (sharedGuildId && !client.guilds.cache.has(sharedGuildId)) {
+    log.warn(`⚠️ El servidor compartido (${sharedGuildId}) no coincide con ningún servidor donde está el bot. Revisa DISCORD_GUILD_ID y GUILD_ID.`);
+  }
   const body = [...client.commands.values()].map((c) => c.data.toJSON());
   const rest = new REST().setToken(process.env.TOKEN);
   const gid = /^\d{17,20}$/.test(process.env.GUILD_ID || '') ? process.env.GUILD_ID : null;   // el texto de ejemplo (id_de_tu_servidor) se ignora

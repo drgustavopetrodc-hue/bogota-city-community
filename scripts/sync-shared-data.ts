@@ -21,6 +21,12 @@ function formatNuip(value: string) {
   return value.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
+function avatarUrl(robloxId: string | null, fallback = "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO") {
+  return robloxId
+    ? `https://www.roblox.com/headshot-thumbnail/image?userId=${robloxId}&width=150&height=150&format=png`
+    : fallback || "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";
+}
+
 async function syncCitizen(tx: Prisma.TransactionClient, discordId: string) {
   let citizen = await tx.citizen.findUnique({ where: { discordId } });
   const botCedulas = await tx.$queryRaw<
@@ -55,9 +61,7 @@ async function syncCitizen(tx: Prisma.TransactionClient, discordId: string) {
         discordId,
         discordTag: "Ciudadano",
         robloxUsername: botCedula.roblox_user,
-        robloxAvatarUrl: botCedula.roblox_id
-          ? `https://www.roblox.com/headshot-thumbnail/image?userId=${botCedula.roblox_id}&width=150&height=150&format=png`
-          : "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO",
+        robloxAvatarUrl: avatarUrl(botCedula.roblox_id),
         nuip: botCedula.nuip.replace(/\D/g, ""),
         nombres: botCedula.nombres,
         apellidos: botCedula.apellidos,
@@ -81,9 +85,7 @@ async function syncCitizen(tx: Prisma.TransactionClient, discordId: string) {
       where: { id: citizen.id },
       data: {
         robloxUsername: botCedula.roblox_user,
-        robloxAvatarUrl: botCedula.roblox_id
-          ? `https://www.roblox.com/headshot-thumbnail/image?userId=${botCedula.roblox_id}&width=150&height=150&format=png`
-          : "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO",
+        robloxAvatarUrl: avatarUrl(botCedula.roblox_id, citizen.robloxAvatarUrl),
         nuip: botCedula.nuip.replace(/\D/g, ""),
         nombres: botCedula.nombres,
         apellidos: botCedula.apellidos,

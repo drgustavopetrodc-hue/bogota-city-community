@@ -79,11 +79,11 @@ function syncPortalCitizen(guild, citizen, discordTag) {
   if (guild !== siteGuild || String(citizen.user).includes(':')) return;
 
   const account = eco.get(guild, citizen.user);
-  const existing = db.prepare('SELECT id FROM "Citizen" WHERE discordId=?').get(citizen.user);
+  const existing = db.prepare('SELECT id, robloxAvatarUrl FROM "Citizen" WHERE discordId=?').get(citizen.user);
   const now = new Date(citizen.expedida).toISOString();
   const avatarUrl = citizen.roblox_id
     ? `https://www.roblox.com/headshot-thumbnail/image?userId=${citizen.roblox_id}&width=150&height=150&format=png`
-    : 'https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO';
+    : existing?.robloxAvatarUrl || 'https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO';
   const values = [
     discordTag,
     citizen.roblox_user,

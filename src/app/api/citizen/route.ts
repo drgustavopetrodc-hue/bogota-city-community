@@ -81,7 +81,9 @@ function validateInput(input: CitizenInput): string | null {
   return null;
 }
 
-async function fetchRobloxAvatar(username: string): Promise<string> {
+type RobloxAvatar = { userId: string | null; url: string };
+
+async function fetchRobloxAvatar(username: string): Promise<RobloxAvatar> {
   try {
     const userResponse = await fetch(
       "https://users.roblox.com/v1/usernames/users",
@@ -101,7 +103,7 @@ async function fetchRobloxAvatar(username: string): Promise<string> {
       data?: Array<{ id?: number }>;
     };
     const userId = userData.data?.[0]?.id;
-    if (!userId) return placeholderAvatar;
+    if (!userId) return { userId: null, url: placeholderAvatar };
 
     const thumbnailResponse = await fetch(
       `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${userId}&size=150x150&format=Png&isCircular=false`,
@@ -114,10 +116,13 @@ async function fetchRobloxAvatar(username: string): Promise<string> {
     const thumbnailData = (await thumbnailResponse.json()) as {
       data?: Array<{ imageUrl?: string }>;
     };
-    return thumbnailData.data?.[0]?.imageUrl ?? placeholderAvatar;
+    return {
+      userId: String(userId),
+      url: thumbnailData.data?.[0]?.imageUrl ?? placeholderAvatar,
+    };
   } catch (error) {
     console.warn("No se pudo obtener el avatar de Roblox:", error);
-    return placeholderAvatar;
+    return { userId: null, url: placeholderAvatar };
   }
 }
 
@@ -137,9 +142,25 @@ export async function GET() {
   }
 
   try {
-    const citizen = await prisma.$transaction((tx) =>
+    let citizen = await prisma.$transaction((tx) =>
       syncSharedCitizen(tx, guildId, discordId),
     );
+    if (citizen?.robloxAvatarUrl === placeholderAvatar) {
+      const avatar = await fetchRobloxAvatar(citizen.robloxUsername);
+      if (avatar.userId && avatar.url !== placeholderAvatar) {
+        await prisma.$transaction([
+          prisma.citizen.update({
+            where: { id: citizen.id },
+            data: { robloxAvatarUrl: avatar.url },
+          }),
+          prisma.$executeRaw(Prisma.sql`UPDATE cedulas
+            SET roblox_id = ${avatar.userId}
+            WHERE guild = ${guildId} AND user = ${discordId}
+              AND (roblox_id IS NULL OR roblox_id = '')`),
+        ]);
+        citizen = { ...citizen, robloxAvatarUrl: avatar.url };
+      }
+    }
     return NextResponse.json({ citizen });
   } catch (error) {
     console.error("No se pudo consultar el ciudadano:", error);
@@ -176,7 +197,7 @@ export async function POST(request: Request) {
   }
 
   const nuip = input.nuip.replace(/[.\s-]/g, "");
-  const avatarUrl = await fetchRobloxAvatar(input.robloxUsername);
+  const avatar = await fetchRobloxAvatar(input.robloxUsername);
   const guildId = await getSharedGuildId();
   if (!guildId) {
     return NextResponse.json(
@@ -211,7 +232,7 @@ export async function POST(request: Request) {
           discordId,
           discordTag: session.user.discordTag ?? session.user.name ?? "Ciudadano",
           robloxUsername: input.robloxUsername,
-          robloxAvatarUrl: avatarUrl,
+          robloxAvatarUrl: avatar.url,
           nuip,
           nombres,
           apellidos,
@@ -246,7 +267,7 @@ export async function POST(request: Request) {
          sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
         VALUES (${guildId}, ${discordId}, ${nombres}, ${apellidos}, ${input.fechaNacimiento},
          ${input.lugarNacimiento.toLocaleUpperCase("es-CO")}, ${input.robloxUsername},
-         ${null}, ${input.sexo}, ${input.rh}, ${input.estatura.replace(",", ".")},
+         ${avatar.userId}, ${input.sexo}, ${input.rh}, ${input.estatura.replace(",", ".")},
          ${nuip.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}, ${BigInt(now)},
          ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},
          ${input.expedicion.toLocaleUpperCase("es-CO")})`);
