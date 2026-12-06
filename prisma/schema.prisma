@@ -53,7 +53,7 @@ model Registro {
   tipo        String // MULTA | CAPTURA | ANTECEDENTE | COMPARENDO | SANCION
   descripcion String
   monto       Int      @default(0)
-  estado      String   @default("ACTIVO") // ACTIVO | ANULADO
+  estado      String   @default("ACTIVO") // ACTIVO | PAGADO | ANULADO
   emisor      String
   createdAt   DateTime @default(now())
 }

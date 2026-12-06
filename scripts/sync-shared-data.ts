@@ -2,6 +2,7 @@ import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import dotenv from "dotenv";
 import path from "node:path";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
+import { syncPortalFines } from "../src/lib/shared-citizen";
 
 dotenv.config({ path: path.join(process.cwd(), ".env") });
 
@@ -27,7 +28,7 @@ function avatarUrl(robloxId: string | null, fallback = "https://placehold.co/150
     : fallback || "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";
 }
 
-async function syncCitizen(tx: Prisma.TransactionClient, discordId: string) {
+async function syncCitizen(tx: Prisma.TransactionClient, discordId: string, guildId: string) {
   let citizen = await tx.citizen.findUnique({ where: { discordId } });
   const botCedulas = await tx.$queryRaw<
     {
@@ -46,12 +47,12 @@ async function syncCitizen(tx: Prisma.TransactionClient, discordId: string) {
     }[]
   >`SELECT nombres, apellidos, nacimiento, lugar_nac,
     roblox_user, roblox_id, sexo, rh, estatura, nuip, expedida, ciudad_exp
-    FROM cedulas WHERE guild = ${guild} AND user = ${discordId} LIMIT 1`;
+    FROM cedulas WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1`;
   const botCedula = botCedulas[0] || null;
   const wallets = await tx.$queryRaw<
     { cash: number; bank: number }[]
   >`SELECT cash, bank FROM eco
-    WHERE guild = ${guild} AND user = ${discordId} LIMIT 1`;
+    WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1`;
   const wallet = wallets[0] || null;
   if (!citizen && !botCedula) return;
 
@@ -102,7 +103,7 @@ async function syncCitizen(tx: Prisma.TransactionClient, discordId: string) {
 
   if (!wallet) {
     await tx.$executeRaw`INSERT INTO eco (guild, user, cash, bank)
-      VALUES (${guild}, ${discordId}, ${citizen.efectivo}, ${citizen.banco})
+      VALUES (${guildId}, ${discordId}, ${citizen.efectivo}, ${citizen.banco})
       ON CONFLICT(guild, user) DO NOTHING`;
   } else if (wallet.cash !== citizen.efectivo || wallet.bank !== citizen.banco) {
     await tx.citizen.update({
@@ -116,12 +117,14 @@ async function syncCitizen(tx: Prisma.TransactionClient, discordId: string) {
     await tx.$executeRaw`INSERT INTO cedulas
       (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
        sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
-      VALUES (${guild}, ${discordId}, ${citizen.nombres}, ${citizen.apellidos},
+      VALUES (${guildId}, ${discordId}, ${citizen.nombres}, ${citizen.apellidos},
        ${citizen.fechaNacimiento}, ${citizen.lugarNacimiento}, ${citizen.robloxUsername},
        ${null}, ${citizen.sexo}, ${citizen.rh}, ${citizen.estatura},
        ${formatNuip(citizen.nuip)}, ${BigInt(now)}, ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},
        ${citizen.expedicion})`;
   }
+
+  await syncPortalFines(tx, guildId, citizen);
 }
 
 async function main() {
@@ -142,7 +145,7 @@ async function main() {
   }
 
   for (const discordId of Array.from(users)) {
-    await prisma.$transaction((tx) => syncCitizen(tx, discordId));
+    await prisma.$transaction((tx) => syncCitizen(tx, discordId, guild));
   }
   console.log(`Datos enlazados para ${users.size} cuentas.`);
 }

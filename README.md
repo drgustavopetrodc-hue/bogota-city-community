@@ -83,9 +83,12 @@ npm run db:sync
 ## Bot y portal en Bot-Hosting.net
 
 El bot y el portal usan el mismo archivo persistente `bot/data/bot.db` (SQLite).
-Las cédulas y los saldos del personaje principal se sincronizan entre ambos; las
-demás tablas del bot también quedan en ese archivo. El despliegue combinado
-requiere Node.js **22.13 o posterior** y almacenamiento persistente.
+Las cédulas, los saldos y las multas del personaje principal se sincronizan entre
+ambos. Las multas antiguas se enlazan al iniciar; las creadas, pagadas o anuladas
+desde cualquiera de los dos lados actualizan el otro. Las multas del segundo
+personaje se mantienen separadas porque el portal tiene un solo expediente por
+cuenta de Discord. El despliegue combinado requiere Node.js **22.13 o posterior**
+y almacenamiento persistente.
 
 1. Despliega este repositorio como una aplicación **Node.js** con Node.js 22.13
    o posterior. Instala las dependencias (`npm install`) y construye el portal

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { audit, fail, isObject, requirePanel, str, type PanelId } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
+import { botFineRecordId, getSharedGuildId } from "@/lib/shared-citizen";
 
 const TIPOS: Record<string, { panel: PanelId; entidad: string; fine: boolean }> = {
   MULTA: { panel: "ponal", entidad: "PONAL", fine: true },
@@ -37,9 +38,34 @@ export async function POST(request: Request) {
   const citizen = await prisma.citizen.findUnique({ where: { nuip } });
   if (!citizen) return fail("No existe un ciudadano con ese NUIP.", 404);
 
-  await prisma.$transaction([
-    prisma.registro.create({
+  const guild = config.fine && monto > 0 ? getSharedGuildId() : null;
+  if (config.fine && monto > 0 && !guild) {
+    return fail("Falta configurar DISCORD_GUILD_ID o GUILD_ID para sincronizar las multas.", 503);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    let recordId: string | undefined;
+    if (guild) {
+      const date = Date.now();
+      const fine = await tx.botFine.create({
+        data: {
+          guild,
+          user: citizen.discordId,
+          mod: guard.discordId,
+          amount: monto,
+          reason: tipo === "MULTA" ? descripcion : `[${tipo}] ${descripcion}`,
+          paid: 0,
+          date: 0,
+          pj: 1,
+        },
+      });
+      recordId = botFineRecordId(fine.id);
+      await tx.$executeRaw`UPDATE fines SET date = ${BigInt(date)} WHERE id = ${fine.id}`;
+    }
+
+    await tx.registro.create({
       data: {
+        id: recordId,
         citizenId: citizen.id,
         entidad: config.entidad,
         tipo,
@@ -47,11 +73,14 @@ export async function POST(request: Request) {
         monto,
         emisor: guard.tag,
       },
-    }),
-    ...(config.fine && monto > 0
-      ? [prisma.citizen.update({ where: { id: citizen.id }, data: { multas: { increment: monto } } })]
-      : []),
-  ]);
+    });
+    if (config.fine && monto > 0) {
+      await tx.citizen.update({
+        where: { id: citizen.id },
+        data: { multas: { increment: monto } },
+      });
+    }
+  });
   await audit(guard, `${tipo}`, `NUIP ${nuip}: ${descripcion}${monto ? ` ($${monto})` : ""}`);
   return NextResponse.json({ ok: true });
 }
@@ -67,10 +96,14 @@ export async function PATCH(request: Request) {
   // Puede anular quien emitió desde su panel, la Corte Suprema o un administrador
   const guard = await requirePanel([PANEL_BY_ENTIDAD[record.entidad] ?? "admin", "corte"]);
   if (!guard.ok) return guard.response;
-  if (record.estado !== "ACTIVO") return fail("El registro ya fue anulado.", 409);
+  if (record.estado !== "ACTIVO") return fail("El registro no está activo y no se puede anular.", 409);
 
   await prisma.$transaction(async (tx) => {
     await tx.registro.update({ where: { id: record.id }, data: { estado: "ANULADO" } });
+    const botFineId = /^botfine:(\d+)$/.exec(record.id);
+    if (botFineId) {
+      await tx.botFine.deleteMany({ where: { id: Number(botFineId[1]) } });
+    }
     if (record.monto > 0) {
       const citizen = await tx.citizen.findUnique({ where: { id: record.citizenId } });
       if (citizen) {

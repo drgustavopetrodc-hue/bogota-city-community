@@ -122,4 +122,56 @@ function syncPortalCitizen(guild, citizen, discordTag) {
   );
 }
 
-module.exports = { db, cfg, eco, insertId, syncPortalCitizen };
+function syncPortalFine(guild, fine, estado = fine.paid ? 'PAGADO' : 'ACTIVO') {
+  const siteGuild = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
+  if (guild !== siteGuild || Number(fine.pj || 1) !== 1) return;
+
+  const hasCitizenTable = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Citizen'",
+  ).get();
+  const hasRegistroTable = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Registro'",
+  ).get();
+  if (!hasCitizenTable || !hasRegistroTable) return;
+
+  const citizen = db.prepare('SELECT id FROM "Citizen" WHERE discordId=?').get(fine.user);
+  if (!citizen) return;
+
+  const id = `botfine:${fine.id}`;
+  const existing = db.prepare('SELECT estado, monto FROM "Registro" WHERE id=?').get(id);
+  const now = new Date(Number(fine.date)).toISOString();
+  if (estado === 'ANULADO') {
+    if (existing?.estado === 'ACTIVO') {
+      db.prepare('UPDATE "Citizen" SET multas=MAX(0,multas-?), updatedAt=? WHERE id=?')
+        .run(existing.monto, new Date().toISOString(), citizen.id);
+    }
+    if (existing) {
+      db.prepare('UPDATE "Registro" SET estado=? WHERE id=?').run('ANULADO', id);
+    }
+    return;
+  }
+
+  if (!existing) {
+    db.prepare(`INSERT INTO "Registro"
+      (id,citizenId,entidad,tipo,descripcion,monto,estado,emisor,createdAt)
+      VALUES(?,?,'PONAL','MULTA',?,?,?,?,?)`)
+      .run(id, citizen.id, fine.reason, fine.amount, estado, `Discord: ${fine.mod}`, now);
+    if (estado === 'ACTIVO') {
+      db.prepare('UPDATE "Citizen" SET multas=multas+?, updatedAt=? WHERE id=?')
+        .run(fine.amount, new Date().toISOString(), citizen.id);
+    }
+    return;
+  }
+
+  if (existing.estado === 'ANULADO' || existing.estado === estado) return;
+  const delta = (estado === 'ACTIVO' ? fine.amount : 0) -
+    (existing.estado === 'ACTIVO' ? existing.monto : 0);
+  if (delta !== 0) {
+    db.prepare('UPDATE "Citizen" SET multas=MAX(0,multas+?), updatedAt=? WHERE id=?')
+      .run(delta, new Date().toISOString(), citizen.id);
+  }
+  db.prepare('UPDATE "Registro" SET estado=?, monto=? WHERE id=?')
+    .run(estado, fine.amount, id);
+}
+
+module.exports = { db, cfg, eco, insertId, syncPortalCitizen, syncPortalFine };

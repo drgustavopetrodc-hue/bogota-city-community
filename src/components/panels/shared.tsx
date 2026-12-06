@@ -162,6 +162,7 @@ function Stat({ label, value, danger = false }: { label: string; value: string; 
 
 const BADGE: Record<string, string> = {
   ACTIVO: "bg-emerald-400/15 text-emerald-300",
+  PAGADO: "bg-sky-400/15 text-sky-300",
   VIGENTE: "bg-emerald-400/15 text-emerald-300",
   ABIERTO: "bg-sky-400/15 text-sky-300",
   SENTENCIADO: "bg-butter-300/15 text-butter-200",

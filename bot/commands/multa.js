@@ -1,6 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const pj = require('../lib/pj');
-const { db, eco, insertId } = require('../db');
+const { db, eco, insertId, syncPortalFine } = require('../db');
 const { esPolicia } = require('../permisos');
 const { C, EPH, money, log, dm, dmEmbed, R, tarjeta, kv } = require('../utils');
 
@@ -20,7 +20,9 @@ async function execute(i) {
     const t = i.options.getUser('usuario'), m = i.options.getInteger('monto'), r = i.options.getString('razon');
     if (t.bot) return R.err(i, '❌ No puedes multar a un bot.');
     const slot = pj.activo(g, t.id);   // la multa cae sobre el personaje que el infractor tenga activo
-    const id = insertId(db.prepare('INSERT INTO fines(guild,user,mod,amount,reason,date,pj) VALUES(?,?,?,?,?,?,?)').run(g, t.id, i.user.id, m, r, Date.now(), slot));
+    const date = Date.now();
+    const id = insertId(db.prepare('INSERT INTO fines(guild,user,mod,amount,reason,date,pj) VALUES(?,?,?,?,?,?,?)').run(g, t.id, i.user.id, m, r, date, slot));
+    syncPortalFine(g, { id, user: t.id, mod: i.user.id, amount: m, reason: r, date, paid: 0, pj: slot });
     const e = tarjeta(C.warn, '🧾', `MULTA #${id}`, `${kv([['Infractor', `${t}${slot === 2 ? ' · Personaje 2' : ''}`], ['Valor', `**${money(m)}**`], ['Infracción', r], ['Oficial', `${i.user}`]])}\n\n-# Paga con \`/multa pagar id:${id}\``).setThumbnail(t.displayAvatarURL({ size: 256 }));
     t.send({ embeds: [e] }).catch(() => {}); log(i.guild, 'logs', e);
     return i.reply({ embeds: [e] });
@@ -36,6 +38,7 @@ async function execute(i) {
   if (!f) return R.err(i, '❌ Esa multa no existe.');
   if (sub === 'anular') {
     if (!esPolicia(i.member)) return R.deny(i, '⛔ Solo policía / staff.');
+    syncPortalFine(g, f, 'ANULADO');
     db.prepare('DELETE FROM fines WHERE id=?').run(f.id);
     i.client.users.fetch(f.user).then((u) => dm(u, dmEmbed(i.guild, C.ok, '🗑️ Tu multa fue anulada', `La multa #${f.id} (${money(f.amount)}) fue anulada por **${i.member.displayName}**.`))).catch(() => {});
     return i.reply({ embeds: [tarjeta(C.ok, '🗑️', 'Multa anulada', `La multa **#${f.id}** (${money(f.amount)}) fue anulada por ${i.user}.`)] });
@@ -49,6 +52,7 @@ async function execute(i) {
   const deEfectivo = Math.min(w.cash, f.amount);
   eco.add(g, k, 'cash', -deEfectivo); eco.add(g, k, 'bank', -(f.amount - deEfectivo));
   db.prepare('UPDATE fines SET paid=1 WHERE id=?').run(f.id);
+  syncPortalFine(g, { ...f, paid: 1 }, 'PAGADO');
   return i.reply({ embeds: [tarjeta(C.ok, '✅', 'Multa pagada', `Pagaste la multa **#${f.id}** por **${money(f.amount)}**.\n-# Gracias por ponerte al día.`)] });
 }
 module.exports = { data, execute };

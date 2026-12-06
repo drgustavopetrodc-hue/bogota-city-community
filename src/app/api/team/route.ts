@@ -16,21 +16,44 @@ function defaultAvatar(id: string) {
   return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
 }
 
+function fallbackAvatar() {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#24324a"/><circle cx="64" cy="45" r="24" fill="#f3cf5b"/><path d="M17 128c3-35 20-53 47-53s44 18 47 53" fill="#f3cf5b"/></svg>';
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
 async function fetchAvatar(id: string, token: string | undefined) {
-  if (!token) return defaultAvatar(id);
-  try {
-    const response = await fetch(`https://discord.com/api/v10/users/${id}`, {
-      headers: { Authorization: `Bot ${token}` },
-      next: { revalidate: 3600 },
-    });
-    if (!response.ok) return defaultAvatar(id);
-    const user = (await response.json()) as { avatar?: string | null };
-    if (!user.avatar) return defaultAvatar(id);
-    const ext = user.avatar.startsWith("a_") ? "gif" : "png";
-    return `https://cdn.discordapp.com/avatars/${id}/${user.avatar}.${ext}?size=128`;
-  } catch {
-    return defaultAvatar(id);
+  let avatarUrl = defaultAvatar(id);
+  if (token) {
+    try {
+      const response = await fetch(`https://discord.com/api/v10/users/${id}`, {
+        headers: { Authorization: `Bot ${token}` },
+        next: { revalidate: 3600 },
+      });
+      if (response.ok) {
+        const user = (await response.json()) as { avatar?: string | null };
+        if (user.avatar) {
+          const ext = user.avatar.startsWith("a_") ? "gif" : "png";
+          avatarUrl = `https://cdn.discordapp.com/avatars/${id}/${user.avatar}.${ext}?size=128`;
+        }
+      }
+    } catch (error) {
+      console.warn(`No se pudo consultar el avatar de Discord (${id}):`, error);
+    }
   }
+
+  try {
+    const response = await fetch(avatarUrl, { next: { revalidate: 3600 } });
+    const contentType = response.headers.get("content-type") ?? "";
+    if (response.ok && contentType.startsWith("image/")) {
+      const image = Buffer.from(await response.arrayBuffer()).toString("base64");
+      return `data:${contentType};base64,${image}`;
+    }
+  } catch (error) {
+    console.warn(`No se pudo descargar el avatar de Discord (${id}):`, error);
+  }
+
+  return fallbackAvatar();
 }
 
 export async function GET() {

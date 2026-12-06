@@ -9,6 +9,106 @@ function avatarUrl(robloxId: string | null, fallback = placeholderAvatar) {
     : fallback || placeholderAvatar;
 }
 
+export function botFineRecordId(id: number) {
+  return `botfine:${id}`;
+}
+
+type BotFineRow = {
+  id: number | bigint;
+  mod: string;
+  amount: number;
+  reason: string;
+  paid: number;
+  date: number | bigint;
+};
+
+export async function syncPortalFines(
+  tx: Prisma.TransactionClient,
+  guild: string,
+  citizen: { id: string; discordId: string },
+) {
+  const legacyRecords = await tx.registro.findMany({
+    where: {
+      citizenId: citizen.id,
+      entidad: { in: ["PONAL", "MOVILIDAD", "CORTE"] },
+      tipo: { in: ["MULTA", "COMPARENDO", "SANCION"] },
+      monto: { gt: 0 },
+      estado: { not: "ANULADO" },
+      id: { not: { startsWith: "botfine:" } },
+    },
+  });
+
+  for (const record of legacyRecords) {
+    const fine = await tx.botFine.create({
+      data: {
+        guild,
+        user: citizen.discordId,
+        mod: record.emisor,
+        amount: record.monto,
+        reason: record.tipo === "MULTA" ? record.descripcion : `[${record.tipo}] ${record.descripcion}`,
+        paid: record.estado === "PAGADO" ? 1 : 0,
+        date: 0,
+        pj: 1,
+      },
+    });
+    await tx.$executeRaw(Prisma.sql`UPDATE fines
+      SET date = ${BigInt(record.createdAt.getTime())}
+      WHERE id = ${fine.id}`);
+    await tx.registro.update({
+      where: { id: record.id },
+      data: { id: botFineRecordId(fine.id) },
+    });
+  }
+
+  const fines = await tx.$queryRaw<BotFineRow[]>(Prisma.sql`SELECT id, mod, amount, reason, paid, date
+    FROM fines WHERE guild = ${guild} AND user = ${citizen.discordId}
+      AND COALESCE(pj, 1) = 1`);
+
+  for (const fine of fines) {
+    const id = botFineRecordId(Number(fine.id));
+    const estado = fine.paid ? "PAGADO" : "ACTIVO";
+    const existing = await tx.registro.findUnique({ where: { id } });
+
+    if (!existing) {
+      await tx.registro.create({
+        data: {
+          id,
+          citizenId: citizen.id,
+          entidad: "PONAL",
+          tipo: "MULTA",
+          descripcion: fine.reason,
+          monto: fine.amount,
+          estado,
+          emisor: `Discord: ${fine.mod}`,
+          createdAt: new Date(Number(fine.date)),
+        },
+      });
+      if (estado === "ACTIVO") {
+        await tx.citizen.update({
+          where: { id: citizen.id },
+          data: { multas: { increment: fine.amount } },
+        });
+      }
+      continue;
+    }
+
+    if (existing.estado === "ANULADO" || existing.estado === estado) continue;
+
+    const delta =
+      (estado === "ACTIVO" ? fine.amount : 0) -
+      (existing.estado === "ACTIVO" ? existing.monto : 0);
+    if (delta !== 0) {
+      await tx.$executeRaw(Prisma.sql`UPDATE "Citizen"
+        SET multas = MAX(0, multas + ${delta})
+        WHERE id = ${citizen.id}`);
+    }
+    await tx.registro.update({
+      where: { id },
+      data: { estado, monto: fine.amount },
+    });
+  }
+}
+
 const citizenRelations = {
   transacciones: { orderBy: { createdAt: "desc" as const }, take: 25 },
   registros: { orderBy: { createdAt: "desc" as const }, take: 50 },
@@ -129,6 +229,8 @@ export async function syncSharedCitizen(
        ${formatNuip(citizen.nuip)}, ${BigInt(now)}, ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},
        ${citizen.expedicion})`);
   }
+
+  await syncPortalFines(tx, guild, citizen);
 
   return tx.citizen.findUnique({
     where: { id: citizen.id },
