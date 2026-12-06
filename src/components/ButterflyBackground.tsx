@@ -70,7 +70,7 @@ export default function ButterflyBackground() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
     const { upper: UPPER_WING, lower: LOWER_WING, spotUpper: SPOT_UPPER, spotLower: SPOT_LOWER } =
@@ -85,12 +85,6 @@ export default function ButterflyBackground() {
     let elapsed = 0;
     const pointer = { x: -9999, y: -9999 };
 
-    // Degradado de las alas: se crea una sola vez (usa coordenadas locales)
-    const wingGradient = ctx.createLinearGradient(0, -30, 34, 24);
-    wingGradient.addColorStop(0, "#fff3a3");
-    wingGradient.addColorStop(0.45, "#fbc815");
-    wingGradient.addColorStop(1, "#e8920a");
-
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
@@ -102,65 +96,72 @@ export default function ButterflyBackground() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       // Cantidad según el área de la pantalla (menos en móvil)
-      const target = Math.max(10, Math.min(34, Math.round((width * height) / 52000)));
+      const target = Math.max(10, Math.min(24, Math.round((width * height) / 70000)));
       if (butterflies.length > target) butterflies.length = target;
       while (butterflies.length < target) butterflies.push(createButterfly(width, height));
+      butterflies.sort((a, c) => a.scale - c.scale); // lejanas primero
     };
 
-    const drawButterfly = (b: Butterfly) => {
-      // Aleteo visto desde arriba: las alas se cierran y abren en el eje X
-      const flap = 0.2 + 0.8 * Math.abs(Math.sin(b.flapPhase));
+    // Sprites: cada fotograma de aleteo se dibuja UNA vez y luego solo se copia (mucho más ligero)
+    const R = 2; // píxeles por unidad del dibujo
+    const SIZE = 140; // lado del sprite en px
+    const FRAMES = 10;
+    const sprites: HTMLCanvasElement[] = [];
+    for (let i = 0; i < FRAMES; i++) {
+      const flap = 0.2 + 0.8 * (i / (FRAMES - 1));
+      const sprite = document.createElement("canvas");
+      sprite.width = sprite.height = SIZE;
+      const g = sprite.getContext("2d");
+      if (!g) continue;
+      g.translate(SIZE / 2, SIZE / 2);
+      g.scale(R, R);
+      const grad = g.createLinearGradient(0, -30, 34, 24);
+      grad.addColorStop(0, "#fff3a3");
+      grad.addColorStop(0.45, "#fbc815");
+      grad.addColorStop(1, "#e8920a");
+      for (const side of [1, -1]) {
+        g.save();
+        g.scale(side * flap, 1);
+        g.fillStyle = grad;
+        g.fill(UPPER_WING);
+        g.fill(LOWER_WING);
+        g.lineWidth = 1.1 / Math.max(flap, 0.3);
+        g.strokeStyle = "rgba(120, 66, 4, 0.7)";
+        g.stroke(UPPER_WING);
+        g.stroke(LOWER_WING);
+        g.fillStyle = "rgba(92, 48, 4, 0.75)";
+        g.fill(SPOT_UPPER);
+        g.fill(SPOT_LOWER);
+        g.restore();
+      }
+      g.fillStyle = "#3a2508";
+      g.beginPath();
+      g.ellipse(0, 4, 1.9, 13, 0, 0, TAU);
+      g.fill();
+      g.beginPath();
+      g.arc(0, -10, 2.4, 0, TAU);
+      g.fill();
+      g.strokeStyle = "#3a2508";
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(-0.8, -11.5);
+      g.quadraticCurveTo(-5, -19, -9, -20);
+      g.moveTo(0.8, -11.5);
+      g.quadraticCurveTo(5, -19, 9, -20);
+      g.stroke();
+      sprites.push(sprite);
+    }
 
+    const drawButterfly = (b: Butterfly) => {
+      const flap = 0.2 + 0.8 * Math.abs(Math.sin(b.flapPhase));
+      const frame = sprites[Math.round(((flap - 0.2) / 0.8) * (FRAMES - 1))];
+      if (!frame) return;
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.heading + Math.PI / 2);
-      ctx.scale(b.scale, b.scale);
+      ctx.scale(b.scale / R, b.scale / R);
       ctx.globalAlpha = b.alpha;
-
-      // Sombra suave proyectada (da sensación de volar sobre la página)
-      ctx.save();
-      ctx.translate(10, 16);
-      ctx.globalAlpha = b.alpha * 0.1;
-      ctx.fillStyle = "#000";
-      ctx.scale(flap, 1);
-      ctx.fill(UPPER_WING);
-      ctx.scale(-1, 1);
-      ctx.fill(UPPER_WING);
-      ctx.restore();
-
-      for (const side of [1, -1]) {
-        ctx.save();
-        ctx.scale(side * flap, 1);
-        ctx.fillStyle = wingGradient;
-        ctx.fill(UPPER_WING);
-        ctx.fill(LOWER_WING);
-        ctx.lineWidth = 1.1 / Math.max(flap, 0.3);
-        ctx.strokeStyle = "rgba(120, 66, 4, 0.7)";
-        ctx.stroke(UPPER_WING);
-        ctx.stroke(LOWER_WING);
-        ctx.fillStyle = "rgba(92, 48, 4, 0.75)";
-        ctx.fill(SPOT_UPPER);
-        ctx.fill(SPOT_LOWER);
-        ctx.restore();
-      }
-
-      // Cuerpo y antenas
-      ctx.fillStyle = "#3a2508";
-      ctx.beginPath();
-      ctx.ellipse(0, 4, 1.9, 13, 0, 0, TAU);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(0, -10, 2.4, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = "#3a2508";
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(-0.8, -11.5);
-      ctx.quadraticCurveTo(-5, -19, -9, -20);
-      ctx.moveTo(0.8, -11.5);
-      ctx.quadraticCurveTo(5, -19, 9, -20);
-      ctx.stroke();
-
+      ctx.drawImage(frame, -SIZE / 2, -SIZE / 2);
       ctx.restore();
     };
 
@@ -203,8 +204,7 @@ export default function ButterflyBackground() {
     const render = () => {
       ctx.clearRect(0, 0, width, height);
       // Las lejanas primero (menor escala), las cercanas encima
-      const ordered = [...butterflies].sort((a, c) => a.scale - c.scale);
-      for (const b of ordered) drawButterfly(b);
+      for (const b of butterflies) drawButterfly(b);
     };
 
     const frame = (now: number) => {

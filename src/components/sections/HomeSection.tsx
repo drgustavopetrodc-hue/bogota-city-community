@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Tab } from "@/lib/types";
 import { CheckIcon, CopyIcon, DiscordIcon, GamepadIcon, IdIcon, ShieldIcon, WalletIcon } from "../icons";
 
-const SERVER_CODE = "BGRP";
+const SERVER_CODE = "BOGOTA26";
 
 const TEAM = [
   { role: "Presidente y diseñador Web", name: "Director Kim", discordId: "1335396733152264264" },
@@ -137,7 +137,7 @@ export default function HomeSection({
           </div>
 
           <div className="glass p-5">
-            <h2 className="font-display text-lg font-semibold text-white">Junta Directiva</h2>
+            <h2 className="font-display text-lg font-semibold text-white">Equipo comunitario</h2>
             <ul className="mt-4 space-y-4">
               {TEAM.map((member) => (
                 <li key={member.discordId} className="flex items-center gap-3">

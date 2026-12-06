@@ -57,3 +57,23 @@ src/
 
 Para ajustar las mariposas, edita `ButterflyBackground.tsx` (cantidad: `target`,
 velocidad: `speed`, tamaño: `scale`). Los colores del sitio están en `tailwind.config.ts`.
+
+## Paneles institucionales (Ponal, Movilidad, Corte Suprema, Administración)
+
+El acceso se decide por los **roles del servidor de Discord**. Agrega estas variables
+(cada rol admite varios IDs separados por coma). El bot debe estar dentro del servidor:
+
+```env
+DISCORD_BOT_TOKEN="token-del-bot"
+DISCORD_GUILD_ID="id-del-servidor"
+DISCORD_ROLE_PONAL="id-del-rol"
+DISCORD_ROLE_MOVILIDAD="id-del-rol"
+DISCORD_ROLE_CORTE="id-del-rol"
+DISCORD_ROLE_ADMIN="id-del-rol"   # el admin entra a todos los paneles
+```
+
+Después de actualizar el esquema de la base de datos ejecuta una vez, con tu `DATABASE_URL`:
+
+```bash
+npx prisma db push
+```

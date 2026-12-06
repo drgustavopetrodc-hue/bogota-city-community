@@ -4,7 +4,7 @@ import { signIn, signOut } from "next-auth/react";
 import type { Session } from "next-auth";
 import type { ComponentType, SVGProps } from "react";
 import type { Citizen, Tab } from "@/lib/types";
-import { ButterflyLogo, DiscordIcon, HomeIcon, IdIcon, WalletIcon } from "./icons";
+import { ButterflyLogo, DiscordIcon, HomeIcon, IdIcon, ShieldIcon, WalletIcon } from "./icons";
 
 export const TABS: {
   id: Tab;
@@ -14,9 +14,11 @@ export const TABS: {
   { id: "inicio", label: "Inicio", Icon: HomeIcon },
   { id: "cedula", label: "Cédula", Icon: IdIcon },
   { id: "economia", label: "Economía", Icon: WalletIcon },
+  { id: "paneles", label: "Paneles", Icon: ShieldIcon },
 ];
 
 type HeaderProps = {
+  tabs: typeof TABS;
   tab: Tab;
   onTab: (tab: Tab) => void;
   session: Session | null;
@@ -24,7 +26,7 @@ type HeaderProps = {
   citizen: Citizen | null;
 };
 
-export function Header({ tab, onTab, session, status, citizen }: HeaderProps) {
+export function Header({ tabs, tab, onTab, session, status, citizen }: HeaderProps) {
   return (
     <header className="sticky top-3 z-40 mb-8 sm:top-4 sm:mb-10">
       <div className="glass flex items-center justify-between gap-3 !rounded-2xl px-3 py-2.5 sm:px-4">
@@ -48,7 +50,7 @@ export function Header({ tab, onTab, session, status, citizen }: HeaderProps) {
 
         {/* Pestañas de escritorio */}
         <nav aria-label="Secciones" className="hidden items-center gap-1 rounded-xl bg-black/20 p-1 md:flex">
-          {TABS.map(({ id, label, Icon }) => {
+          {tabs.map(({ id, label, Icon }) => {
             const active = tab === id;
             return (
               <button
@@ -124,14 +126,17 @@ function UserMenu({
 }
 
 /** Barra inferior para móvil (zona del pulgar) */
-export function MobileNav({ tab, onTab }: Pick<HeaderProps, "tab" | "onTab">) {
+export function MobileNav({ tabs, tab, onTab }: Pick<HeaderProps, "tabs" | "tab" | "onTab">) {
   return (
     <nav
       aria-label="Secciones"
       className="fixed inset-x-3 bottom-3 z-40 md:hidden"
     >
-      <div className="glass grid grid-cols-3 gap-1 !rounded-2xl p-1.5">
-        {TABS.map(({ id, label, Icon }) => {
+      <div
+        className="glass grid gap-1 !rounded-2xl p-1.5"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      >
+        {tabs.map(({ id, label, Icon }) => {
           const active = tab === id;
           return (
             <button

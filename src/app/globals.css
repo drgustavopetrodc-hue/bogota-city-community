@@ -17,7 +17,6 @@ body {
     radial-gradient(1100px 600px at 15% -10%, rgba(251, 200, 21, 0.13), transparent 60%),
     radial-gradient(900px 600px at 105% 20%, rgba(31, 79, 168, 0.22), transparent 60%),
     radial-gradient(800px 500px at 50% 115%, rgba(193, 39, 45, 0.14), transparent 60%);
-  background-attachment: fixed;
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
@@ -35,10 +34,10 @@ body {
 @layer components {
   /* Superficie de vidrio: deja ver las mariposas pasar por detrás */
   .glass {
-    @apply rounded-3xl border border-white/10 bg-ink-900/55 shadow-card backdrop-blur-xl;
+    @apply rounded-3xl border border-white/10 bg-ink-900/75 shadow-card;
   }
   .glass-soft {
-    @apply rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md;
+    @apply rounded-2xl border border-white/10 bg-white/[0.04];
   }
 
   .eyebrow {

@@ -2,17 +2,21 @@
 
 import { SessionProvider } from "next-auth/react";
 import { useState } from "react";
-import { Header, MobileNav } from "@/components/Navigation";
+import { Header, MobileNav, TABS } from "@/components/Navigation";
 import CedulaSection from "@/components/sections/CedulaSection";
 import EconomySection from "@/components/sections/EconomySection";
 import HomeSection from "@/components/sections/HomeSection";
+import PanelsSection from "@/components/sections/PanelsSection";
 import { Toast } from "@/components/ui";
 import { useCitizen } from "@/hooks/useCitizen";
+import { usePanelAccess } from "@/hooks/usePanelAccess";
 import type { Tab } from "@/lib/types";
 
 function PortalContent() {
   const [tab, setTab] = useState<Tab>("inicio");
   const portal = useCitizen();
+  const { access, hasAny } = usePanelAccess(portal.status === "authenticated");
+  const tabs = TABS.filter((item) => item.id !== "paneles" || hasAny);
 
   const changeTab = (next: Tab) => {
     setTab(next);
@@ -22,6 +26,7 @@ function PortalContent() {
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4 md:pb-16 lg:px-8">
       <Header
+        tabs={tabs}
         tab={tab}
         onTab={changeTab}
         session={portal.session}
@@ -62,13 +67,14 @@ function PortalContent() {
             onTab={changeTab}
           />
         )}
+        {tab === "paneles" && <PanelsSection access={access} notify={portal.notify} />}
       </div>
 
       <footer className="mt-14 text-center text-xs text-slate-500">
         Bogota City Community · Comunidad de roleplay en ER:LC · Las credenciales son ficticias y no oficiales.
       </footer>
 
-      <MobileNav tab={tab} onTab={changeTab} />
+      <MobileNav tabs={tabs} tab={tab} onTab={changeTab} />
     </main>
   );
 }

@@ -1,4 +1,4 @@
-export type Tab = "inicio" | "cedula" | "economia";
+export type Tab = "inicio" | "cedula" | "economia" | "paneles";
 
 export type Message = { type: "success" | "error"; text: string };
 
@@ -59,3 +59,64 @@ export type CitizenCardData = Pick<
   | "sexo"
   | "expedicion"
 >;
+
+/* ---------- Paneles institucionales ---------- */
+
+export type PanelId = "ponal" | "movilidad" | "corte" | "admin";
+export type PanelAccess = Record<PanelId, boolean>;
+
+export type PanelCitizenSummary = {
+  nuip: string;
+  nombres: string;
+  apellidos: string;
+  robloxUsername: string;
+  robloxAvatarUrl: string;
+  multas: number;
+};
+
+export type PanelRecord = {
+  id: string;
+  entidad: string;
+  tipo: string;
+  descripcion: string;
+  monto: number;
+  estado: string;
+  emisor: string;
+  createdAt: string;
+};
+export type PanelLicense = { id: string; categoria: string; estado: string; createdAt: string };
+export type PanelVehicle = {
+  id: string;
+  placa: string;
+  marca: string;
+  modelo: string;
+  color: string;
+  estado: string;
+};
+export type PanelCase = {
+  id: string;
+  radicado: string;
+  titulo: string;
+  descripcion: string;
+  estado: string;
+  sentencia: string | null;
+  emisor: string;
+  createdAt: string;
+  citizen?: { nuip: string; nombres: string; apellidos: string } | null;
+};
+export type PanelProfile = PanelCitizenSummary & {
+  fechaNacimiento: string;
+  efectivo?: number;
+  banco?: number;
+  registros: PanelRecord[];
+  licencias: PanelLicense[];
+  vehiculos: PanelVehicle[];
+  casos: PanelCase[];
+};
+export type AuditEntry = {
+  id: string;
+  actor: string;
+  accion: string;
+  detalle: string;
+  createdAt: string;
+};

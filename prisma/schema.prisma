@@ -28,6 +28,10 @@ model Citizen {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   transacciones   Transaction[]
+  registros       Registro[]
+  licencias       License[]
+  vehiculos       Vehicle[]
+  casos           CourtCase[]
 }
 
 model Transaction {
@@ -38,4 +42,64 @@ model Transaction {
   monto      Int
   detalle    String
   createdAt  DateTime @default(now())
+}
+
+// Multas, capturas, antecedentes, comparendos y sanciones judiciales
+model Registro {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  entidad     String   // PONAL | MOVILIDAD | CORTE
+  tipo        String   // MULTA | CAPTURA | ANTECEDENTE | COMPARENDO | SANCION
+  descripcion String
+  monto       Int      @default(0)
+  estado      String   @default("ACTIVO") // ACTIVO | ANULADO
+  emisor      String
+  createdAt   DateTime @default(now())
+}
+
+model License {
+  id        String   @id @default(cuid())
+  citizenId String
+  citizen   Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  categoria String
+  estado    String   @default("VIGENTE") // VIGENTE | SUSPENDIDA | CANCELADA
+  emisor    String
+  createdAt DateTime @default(now())
+}
+
+model Vehicle {
+  id        String   @id @default(cuid())
+  citizenId String
+  citizen   Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  placa     String   @unique
+  marca     String
+  modelo    String
+  color     String
+  estado    String   @default("ACTIVO") // ACTIVO | INMOVILIZADO | BAJA
+  emisor    String
+  createdAt DateTime @default(now())
+}
+
+model CourtCase {
+  id          String   @id @default(cuid())
+  radicado    String   @unique
+  citizenId   String?
+  citizen     Citizen? @relation(fields: [citizenId], references: [id], onDelete: SetNull)
+  titulo      String
+  descripcion String
+  estado      String   @default("ABIERTO") // ABIERTO | SENTENCIADO | ARCHIVADO
+  sentencia   String?
+  emisor      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String
+  actorId   String
+  accion    String
+  detalle   String
+  createdAt DateTime @default(now())
 }

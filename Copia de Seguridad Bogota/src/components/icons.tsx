@@ -1,0 +1,133 @@
+import type { ReactNode, SVGProps } from "react";
+
+type IconProps = SVGProps<SVGSVGElement>;
+
+function Icon({ children, ...props }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const HomeIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 11l9-8 9 8" />
+    <path d="M5 10v10h14V10" />
+    <path d="M10 20v-6h4v6" />
+  </Icon>
+);
+
+export const IdIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+    <circle cx="9" cy="11" r="2" />
+    <path d="M5.8 16c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4" />
+    <path d="M15 10h3M15 13.5h3" />
+  </Icon>
+);
+
+export const WalletIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 7.5A2.5 2.5 0 016.5 5H19v4" />
+    <rect x="3" y="8" width="18" height="12" rx="2.5" />
+    <circle cx="16.5" cy="14" r="1.2" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+export const CopyIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 012-2h9" />
+  </Icon>
+);
+
+export const CheckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 12.5l4.5 4.5L19 7" />
+  </Icon>
+);
+
+export const DownloadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 4v11" />
+    <path d="M7.5 11L12 15.5 16.5 11" />
+    <path d="M5 20h14" />
+  </Icon>
+);
+
+export const ArrowUpRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 17L17 7" />
+    <path d="M8 7h9v9" />
+  </Icon>
+);
+
+export const ArrowDownIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 5v14" />
+    <path d="M6.5 13.5L12 19l5.5-5.5" />
+  </Icon>
+);
+
+export const RefreshIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20 11a8 8 0 00-14-4.5L4 9" />
+    <path d="M4 4v5h5" />
+    <path d="M4 13a8 8 0 0014 4.5L20 15" />
+    <path d="M20 20v-5h-5" />
+  </Icon>
+);
+
+export const ShieldIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.8-1.4-8-4.5-8-9V6l8-3z" />
+    <path d="M9 12l2.2 2.2L15.5 10" />
+  </Icon>
+);
+
+export const GamepadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="2.5" y="7" width="19" height="11" rx="5" />
+    <path d="M7.5 10.5v4M5.5 12.5h4" />
+    <circle cx="15.5" cy="11.5" r=".9" fill="currentColor" stroke="none" />
+    <circle cx="18" cy="13.5" r=".9" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+export const DiscordIcon = (p: IconProps) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" {...p}>
+    <path d="M19.6 5.3A16.5 16.5 0 0015.5 4l-.2.4a15 15 0 013.6 1.8 14.8 14.8 0 00-13.8 0A15 15 0 018.7 4.4L8.5 4a16.5 16.5 0 00-4.1 1.3C1.8 9.2 1.1 13 1.4 16.8a16.6 16.6 0 005 2.5l1-1.7a10.8 10.8 0 01-1.7-.8l.4-.3a11.8 11.8 0 0010 0l.4.3c-.5.3-1.1.6-1.7.8l1 1.7a16.5 16.5 0 005-2.5c.4-4.4-.7-8.2-3.2-11.5zM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z" />
+  </svg>
+);
+
+/** Logo: mariposa estilizada */
+export const ButterflyLogo = (p: IconProps) => (
+  <svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true" {...p}>
+    <defs>
+      <linearGradient id="bf-logo" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#fff3a3" />
+        <stop offset=".5" stopColor="#fbc815" />
+        <stop offset="1" stopColor="#e8920a" />
+      </linearGradient>
+    </defs>
+    <g fill="url(#bf-logo)" stroke="#7a4304" strokeWidth=".8" strokeLinejoin="round">
+      <path d="M16 14C14 6 6 3 3 6c-2 3 1 9 6 10l7-2z" />
+      <path d="M16 14c2-8 10-11 13-8 2 3-1 9-6 10l-7-2z" />
+      <path d="M16 17c-5 0-9 3-8 7 1 3 6 2 8-3v-4z" />
+      <path d="M16 17c5 0 9 3 8 7-1 3-6 2-8-3v-4z" />
+    </g>
+    <path d="M16 10v14" stroke="#3a2508" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+);

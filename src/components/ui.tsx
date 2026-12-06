@@ -116,7 +116,7 @@ export function Toast({ message }: { message: Message | null }) {
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-24 right-4 z-50 flex max-w-sm animate-toast items-start gap-3 rounded-2xl border bg-ink-900/95 px-4 py-3 text-sm shadow-2xl backdrop-blur-xl sm:bottom-6 sm:right-6 ${
+      className={`fixed bottom-24 right-4 z-50 flex max-w-sm animate-toast items-start gap-3 rounded-2xl border bg-ink-900/95 px-4 py-3 text-sm shadow-2xl sm:bottom-6 sm:right-6 ${
         ok ? "border-emerald-400/40 text-emerald-200" : "border-red-400/40 text-red-200"
       }`}
     >
