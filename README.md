@@ -95,6 +95,8 @@ requiere Node.js **22.13 o posterior** y almacenamiento persistente.
    instalar las dependencias en el panel para que se aplique este cambio.
    `package.json` autoriza los scripts de instalación necesarios de Prisma,
    `better-sqlite3` y `esbuild`; no uses `--ignore-scripts` al instalar.
+   El portal escucha en `0.0.0.0` usando el puerto `SERVER_PORT` que proporciona
+   el hosting (usa `PORT` como alternativa y `3000` para ejecución local).
    El script inicia Next.js y el bot en el mismo servicio. Detén el despliegue
    anterior del bot antes de arrancar este, para evitar dos procesos conectados
    con el mismo token.

@@ -6,6 +6,7 @@ const root = path.join(__dirname, '..');
 const prismaCli = path.join(root, 'node_modules', 'prisma', 'build', 'index.js');
 const tsxCli = path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const nextCli = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
+const port = process.env.SERVER_PORT || process.env.PORT || '3000';
 
 fs.mkdirSync(path.join(root, 'bot', 'data'), { recursive: true });
 
@@ -36,7 +37,7 @@ if (linkData.status !== 0) {
 }
 
 const children = [
-  spawn(process.execPath, [nextCli, 'start', '-H', '0.0.0.0'], {
+  spawn(process.execPath, [nextCli, 'start', '-H', '0.0.0.0', '-p', port], {
     cwd: root,
     env: process.env,
     stdio: 'inherit',
