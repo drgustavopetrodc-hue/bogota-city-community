@@ -746,73 +746,73 @@ function CitizenCard({
 
       {/* Valores colocados debajo de las etiquetas impresas en el fondo */}
       <p
-        className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "18.3%", width: "43%", fontSize: "1.95cqw" }}
+        className="absolute truncate font-semibold uppercase text-black"
+        style={{ left: "39.0%", top: "18.3%", width: "43%", fontSize: "2.15cqw" }}
       >
         {data.apellidos || "—"}
       </p>
 
       <p
-        className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "31.0%", width: "43%", fontSize: "1.95cqw" }}
+        className="absolute truncate font-semibold uppercase text-black"
+        style={{ left: "39.0%", top: "31.0%", width: "43%", fontSize: "2.15cqw" }}
       >
         {data.nombres || "—"}
       </p>
 
       <p
-        className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "44.0%", width: "17%", fontSize: "1.7cqw" }}
+        className="absolute truncate font-semibold uppercase text-black"
+        style={{ left: "39.0%", top: "44.0%", width: "17%", fontSize: "1.6cqw" }}
       >
         COLOMBIANA
       </p>
 
       <p
-        className="absolute truncate font-semibold text-[#123b83]"
-        style={{ left: "57.8%", top: "44.0%", width: "10%", fontSize: "1.7cqw" }}
+        className="absolute truncate font-semibold text-black"
+        style={{ left: "57.8%", top: "44.0%", width: "10%", fontSize: "1.6cqw" }}
       >
         {data.estatura ? `${data.estatura} m` : "—"}
       </p>
 
       <p
-        className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "70.4%", top: "44.0%", width: "8%", fontSize: "1.7cqw" }}
+        className="absolute truncate font-semibold uppercase text-black"
+        style={{ left: "70.4%", top: "44.0%", width: "8%", fontSize: "1.6cqw" }}
       >
         {data.sexo || "—"}
       </p>
 
       <p
-        className="absolute truncate font-semibold text-[#123b83]"
-        style={{ left: "39.0%", top: "54.2%", width: "43%", fontSize: "1.8cqw" }}
+        className="absolute truncate font-semibold text-black"
+        style={{ left: "39.0%", top: "54.2%", width: "43%", fontSize: "1.7cqw" }}
       >
         {formatCardDate(data.fechaNacimiento)}
       </p>
 
       <p
-        className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "64.5%", width: "43%", fontSize: "1.8cqw" }}
+        className="absolute truncate font-semibold uppercase text-black"
+        style={{ left: "39.0%", top: "64.5%", width: "43%", fontSize: "1.7cqw" }}
       >
         {data.lugarNacimiento || "—"}
       </p>
 
       <p
-        className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "76.8%", width: "43%", fontSize: "1.7cqw" }}
+        className="absolute truncate font-semibold uppercase text-black"
+        style={{ left: "39.0%", top: "76.8%", width: "43%", fontSize: "1.6cqw" }}
       >
         {data.expedicion || "—"}
       </p>
 
       {/* Fecha de expiración: credencial de comunidad sin vencimiento oficial */}
       <p
-        className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "89.0%", width: "34%", fontSize: "1.0cqw" }}
+        className="absolute truncate font-semibold uppercase text-black"
+        style={{ left: "39.0%", top: "89.0%", width: "34%", fontSize: "1.55cqw" }}
       >
         NO APLICA
       </p>
 
       {/* NUIP interno del servidor, fuera de los campos oficiales impresos */}
       <div
-        className="absolute text-right font-bold text-[#123b83]"
-        style={{ right: "4.2%", top: "14.5%", width: "17%", fontSize: "1.65cqw" }}
+        className="absolute text-right font-bold text-black"
+        style={{ right: "4.2%", top: "14.5%", width: "17%", fontSize: "1.55cqw" }}
       >
         <p>NUIP RP</p>
         <p className="font-mono">{formatNuip(data.nuip)}</p>
@@ -839,13 +839,13 @@ function CitizenCard({
 
       {/* Firma en el espacio inferior izquierdo */}
       <p
-        className="absolute truncate font-semibold italic text-[#123b83]"
+        className="absolute truncate font-semibold italic text-black"
         style={{
           left: "4.0%",
-          top: "84.0%",
+          top: "87.8%",
           width: "30%",
           fontFamily: '"Segoe Script", "Brush Script MT", cursive',
-          fontSize: "1.55cqw",
+          fontSize: "2.15cqw",
         }}
       >
         {[data.nombres, data.apellidos].filter(Boolean).join(" ") || "Firma del ciudadano"}
@@ -854,7 +854,7 @@ function CitizenCard({
       {/* Aviso discreto, pero visible en la propia credencial para distinguirla de un documento oficial */}
       <span
         className="absolute bottom-[1.5%] right-[2.5%] rounded-sm bg-white/90 px-[0.55%] py-[0.25%] font-bold uppercase tracking-wide text-red-800"
-        style={{ fontSize: "0.62cqw" }}
+        style={{ fontSize: "0.75cqw" }}
       >
         {preview ? "Vista previa RP · No oficial" : "Credencial RP · No oficial"}
       </span>
