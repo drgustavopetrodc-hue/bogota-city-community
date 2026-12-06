@@ -1,7 +1,9 @@
 "use client";
 
 import { SessionProvider, signIn, signOut, useSession } from "next-auth/react";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { toPng } from "html-to-image";
+import type { FormEvent, Ref } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Tab = "inicio" | "cedula" | "economia";
 type Message = { type: "success" | "error"; text: string };
@@ -71,12 +73,14 @@ function PortalContent() {
   const [tab, setTab] = useState<Tab>("inicio");
   const [citizen, setCitizen] = useState<Citizen | null>(null);
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [copied, setCopied] = useState(false);
   const [form, setForm] = useState(initialForm);
   const [destinationNuip, setDestinationNuip] = useState("");
   const [amount, setAmount] = useState("");
   const [concept, setConcept] = useState("");
+  const cardRef = useRef<HTMLElement>(null);
 
   const notify = useCallback((type: Message["type"], text: string) => {
     setMessage({ type, text });
@@ -180,6 +184,32 @@ function PortalContent() {
 
   const updateForm = (field: keyof CitizenForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const downloadCard = async () => {
+    const card = cardRef.current;
+    if (!card) {
+      notify("error", "No se encontro la credencial para descargar.");
+      return;
+    }
+
+    setDownloading(true);
+    try {
+      const image = await toPng(card, { cacheBust: true, pixelRatio: 2 });
+      const link = document.createElement("a");
+      const nuip = (citizen?.nuip ?? form.nuip).replace(/\D/g, "");
+      link.download = `credencial-${nuip || "ciudadano"}.png`;
+      link.href = image;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      notify("success", "Credencial descargada como PNG.");
+    } catch (error) {
+      console.error("No se pudo generar el PNG de la credencial:", error);
+      notify("error", "No se pudo generar la imagen. Intenta de nuevo.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
@@ -313,16 +343,16 @@ function PortalContent() {
               <h2 className="font-bold text-white">Equipo comunitario</h2>
               <ul className="mt-4 space-y-4 text-sm">
                 <li>
-                  <p className="font-semibold text-amber-300">Fundador</p>
-                  <p className="text-slate-300">Dr. Alejandro Mendoza</p>
+                  <p className="font-semibold text-amber-300">Presidente y diseñador Web</p>
+                  <p className="text-slate-300">Director Kim</p>
                 </li>
                 <li>
-                  <p className="font-semibold text-amber-300">Co-Fundador</p>
-                  <p className="text-slate-300">Sebastian Valderrama</p>
+                  <p className="font-semibold text-amber-300">Presidente</p>
+                  <p className="text-slate-300">Sebas</p>
                 </li>
                 <li>
-                  <p className="font-semibold text-amber-300">Direccion</p>
-                  <p className="text-slate-300">Camilo Restrepo</p>
+                  <p className="font-semibold text-amber-300">Vicepresidente</p>
+                  <p className="text-slate-300">Juan y Kevin</p>
                 </li>
               </ul>
             </div>
@@ -351,8 +381,12 @@ function PortalContent() {
               <p className="rounded-lg border border-emerald-800 bg-emerald-950/30 px-4 py-3 text-sm font-semibold text-emerald-300">
                 Ciudadano registrado y vinculado a Discord
               </p>
-              <div className="mx-auto w-full max-w-3xl">
-                <CitizenCard data={citizen} />
+              <div className="mx-auto w-full max-w-3xl space-y-3">
+                <CitizenCard data={citizen} cardRef={cardRef} />
+                <CardDownloadButton
+                  downloading={downloading}
+                  onClick={downloadCard}
+                />
               </div>
             </div>
           ) : (
@@ -418,7 +452,7 @@ function PortalContent() {
                 </button>
               </form>
 
-              <div className="mx-auto w-full max-w-3xl">
+              <div className="mx-auto w-full max-w-3xl space-y-3">
                 <div className="mb-3">
                   <h2 className="font-bold text-white">Vista previa de la credencial</h2>
                   <p className="mt-1 text-sm text-slate-400">
@@ -428,6 +462,11 @@ function PortalContent() {
                 <CitizenCard
                   preview
                   data={{ ...form, robloxAvatarUrl: "" }}
+                  cardRef={cardRef}
+                />
+                <CardDownloadButton
+                  downloading={downloading}
+                  onClick={downloadCard}
                 />
               </div>
             </div>
@@ -595,9 +634,11 @@ function formatCardDate(value: string) {
 function CitizenCard({
   data,
   preview = false,
+  cardRef,
 }: {
   data: CitizenCardData;
   preview?: boolean;
+  cardRef: Ref<HTMLElement>;
 }) {
   const avatar =
     data.robloxAvatarUrl ||
@@ -605,7 +646,8 @@ function CitizenCard({
 
   return (
     <article
-      aria-label="Credencial ficticia de ciudadano"
+      ref={cardRef}
+      aria-label="Credencial ciudadana"
       className="relative isolate overflow-hidden rounded-2xl border border-sky-200/20 bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 p-4 shadow-2xl shadow-black/30 sm:p-6"
     >
       <div
@@ -621,11 +663,11 @@ function CitizenCard({
             Credencial ciudadana
           </h3>
           <p className="mt-1 text-[10px] uppercase tracking-widest text-slate-400">
-            Identidad de juego · ER:LC
+            Identidad de Bogota City Community
           </p>
         </div>
         <span className="max-w-32 rounded-md border border-amber-300/60 bg-amber-300/10 px-2 py-1 text-center text-[9px] font-black uppercase leading-tight tracking-wider text-amber-200 sm:max-w-none sm:text-[10px]">
-          {preview ? "Vista previa · no oficial" : "Ficticia · no oficial"}
+          {preview ? "Vista previa" : "Credencial activa"}
         </span>
       </div>
 
@@ -649,7 +691,7 @@ function CitizenCard({
         <div className="min-w-0 space-y-3">
           <div>
             <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              NUIP de juego
+              Numero de identificacion
             </p>
             <p className="mt-0.5 break-all font-mono text-xl font-black tracking-wider text-amber-300 sm:text-2xl">
               {formatNuip(data.nuip)}
@@ -664,12 +706,24 @@ function CitizenCard({
             <CardField label="Sexo" value={data.sexo || "—"} />
             <CardField label="Expedicion" value={data.expedicion} />
           </div>
+          <div className="border-t border-white/10 pt-2">
+            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Firma
+            </p>
+            <p
+              className="mt-0.5 min-h-8 truncate text-2xl italic text-amber-100 sm:text-3xl"
+              style={{ fontFamily: '"Segoe Script", "Brush Script MT", cursive' }}
+            >
+              {[data.nombres, data.apellidos].filter(Boolean).join(" ") ||
+                "Nombre del usuario"}
+            </p>
+          </div>
         </div>
       </div>
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
         <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-slate-400 sm:text-[10px]">
-          Solo para roleplay · No es documento oficial
+          Documento de la comunidad · No reemplaza una identificacion oficial
         </p>
         <div aria-hidden="true" className="flex h-1.5 w-14 overflow-hidden rounded-full">
           <span className="w-1/3 bg-yellow-400" />
@@ -678,6 +732,25 @@ function CitizenCard({
         </div>
       </div>
     </article>
+  );
+}
+
+function CardDownloadButton({
+  downloading,
+  onClick,
+}: {
+  downloading: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={downloading}
+      onClick={onClick}
+      className="w-full rounded-lg border border-sky-300/30 bg-slate-800 px-4 py-2.5 text-sm font-bold text-sky-100 transition hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60"
+    >
+      {downloading ? "Preparando PNG..." : "Descargar credencial PNG"}
+    </button>
   );
 }
 
