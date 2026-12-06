@@ -747,56 +747,56 @@ function CitizenCard({
       {/* Valores colocados debajo de las etiquetas impresas en el fondo */}
       <p
         className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "18.3%", width: "43%", fontSize: "1.25cqw" }}
+        style={{ left: "39.0%", top: "18.3%", width: "43%", fontSize: "1.65cqw" }}
       >
         {data.apellidos || "—"}
       </p>
 
       <p
         className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "31.0%", width: "43%", fontSize: "1.25cqw" }}
+        style={{ left: "39.0%", top: "31.0%", width: "43%", fontSize: "1.65cqw" }}
       >
         {data.nombres || "—"}
       </p>
 
       <p
         className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "44.0%", width: "17%", fontSize: "1.05cqw" }}
+        style={{ left: "39.0%", top: "44.0%", width: "17%", fontSize: "1.4cqw" }}
       >
         COLOMBIANA
       </p>
 
       <p
         className="absolute truncate font-semibold text-[#123b83]"
-        style={{ left: "57.8%", top: "44.0%", width: "10%", fontSize: "1.05cqw" }}
+        style={{ left: "57.8%", top: "44.0%", width: "10%", fontSize: "1.4cqw" }}
       >
         {data.estatura ? `${data.estatura} m` : "—"}
       </p>
 
       <p
         className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "70.4%", top: "44.0%", width: "8%", fontSize: "1.05cqw" }}
+        style={{ left: "70.4%", top: "44.0%", width: "8%", fontSize: "1.4cqw" }}
       >
         {data.sexo || "—"}
       </p>
 
       <p
         className="absolute truncate font-semibold text-[#123b83]"
-        style={{ left: "39.0%", top: "54.2%", width: "43%", fontSize: "1.12cqw" }}
+        style={{ left: "39.0%", top: "54.2%", width: "43%", fontSize: "1.5cqw" }}
       >
         {formatCardDate(data.fechaNacimiento)}
       </p>
 
       <p
         className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "64.5%", width: "43%", fontSize: "1.12cqw" }}
+        style={{ left: "39.0%", top: "64.5%", width: "43%", fontSize: "1.5cqw" }}
       >
         {data.lugarNacimiento || "—"}
       </p>
 
       <p
         className="absolute truncate font-semibold uppercase text-[#123b83]"
-        style={{ left: "39.0%", top: "76.8%", width: "43%", fontSize: "1.05cqw" }}
+        style={{ left: "39.0%", top: "76.8%", width: "43%", fontSize: "1.4cqw" }}
       >
         {data.expedicion || "—"}
       </p>
@@ -812,7 +812,7 @@ function CitizenCard({
       {/* NUIP interno del servidor, fuera de los campos oficiales impresos */}
       <div
         className="absolute text-right font-bold text-[#123b83]"
-        style={{ right: "4.2%", top: "14.5%", width: "17%", fontSize: "1.0cqw" }}
+        style={{ right: "4.2%", top: "14.5%", width: "17%", fontSize: "1.35cqw" }}
       >
         <p>NUIP RP</p>
         <p className="font-mono">{formatNuip(data.nuip)}</p>
