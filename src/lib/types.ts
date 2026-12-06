@@ -26,6 +26,11 @@ export type Citizen = {
   banco: number;
   multas: number;
   transacciones: Transaction[];
+  // Los rellena el GET de /api/citizen con lo que generan los paneles
+  registros?: PanelRecord[];
+  licencias?: PanelLicense[];
+  vehiculos?: PanelVehicle[];
+  casos?: PanelCase[];
 };
 
 export type CitizenForm = {

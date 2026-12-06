@@ -5,7 +5,10 @@ import type { Session } from "next-auth";
 import { toPng } from "html-to-image";
 import type { FormEvent } from "react";
 import { useRef, useState } from "react";
+import { formatCardDate, formatExpedition, formatExpiry, formatNuip, formatPlace, money } from "@/lib/format";
+import { formatDate } from "@/lib/panelApi";
 import type { Citizen, CitizenForm } from "@/lib/types";
+import { Badge, PanelCard, RecordsList } from "../panels/shared";
 import CitizenCard from "../CitizenCard";
 import { CheckIcon, DiscordIcon, DownloadIcon, IdIcon, RefreshIcon } from "../icons";
 import { EmptyState, FormField, SectionHeading, SelectField } from "../ui";
@@ -94,16 +97,126 @@ export default function CedulaSection({
   }
 
   if (citizen) {
+    const registros = citizen.registros ?? [];
+    const licencias = citizen.licencias ?? [];
+    const vehiculos = citizen.vehiculos ?? [];
+    const casos = citizen.casos ?? [];
+    const datos: [string, string][] = [
+      ["NUIP", formatNuip(citizen.nuip)],
+      ["Apellidos", citizen.apellidos],
+      ["Nombres", citizen.nombres],
+      ["Usuario de Roblox", `@${citizen.robloxUsername}`],
+      ["Fecha de nacimiento", formatCardDate(citizen.fechaNacimiento)],
+      ["Lugar de nacimiento", formatPlace(citizen.lugarNacimiento)],
+      ["Estatura", `${citizen.estatura} m`],
+      ["Grupo sanguíneo", citizen.rh],
+      ["Sexo", citizen.sexo === "F" ? "Femenino" : "Masculino"],
+      ["Expedición", formatExpedition(citizen.expedicion)],
+      ["Vence", formatExpiry(citizen.expedicion)],
+    ];
+
     return (
       <div className="stagger space-y-6">
         <SectionHeading eyebrow="Registro civil" title="Cédula de ciudadanía" />
-        <div className="glass mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
-          <p className="flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-300">
-            <CheckIcon className="shrink-0 text-lg" />
-            Ciudadano registrado y vinculado a Discord
-          </p>
-          <CitizenCard data={citizen} cardRef={cardRef} />
-          {downloadButton}
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="glass w-full space-y-5 p-4 sm:p-6">
+            <p className="flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-300">
+              <CheckIcon className="shrink-0 text-lg" />
+              Ciudadano registrado y vinculado a Discord
+            </p>
+            <CitizenCard data={citizen} cardRef={cardRef} />
+            {downloadButton}
+          </div>
+
+          <aside className="glass p-5 sm:p-6">
+            <h2 className="font-display text-lg font-semibold text-white">Datos de la cédula</h2>
+            <dl className="mt-4 divide-y divide-white/5">
+              {datos.map(([label, value]) => (
+                <div key={label} className="py-2.5">
+                  <dt className="text-[0.62rem] font-bold uppercase tracking-widest text-slate-500">{label}</dt>
+                  <dd
+                    className={`mt-0.5 text-sm font-semibold ${
+                      label === "NUIP" ? "font-mono text-base text-butter-300" : "text-white"
+                    }`}
+                  >
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </aside>
+        </div>
+
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <PanelCard title="Antecedentes, multas y comparendos">
+            <p className="mb-4 text-sm text-slate-400">
+              Multas pendientes:{" "}
+              <b className={citizen.multas > 0 ? "text-red-300" : "text-emerald-300"}>
+                $ {money.format(citizen.multas)} COP
+              </b>
+            </p>
+            <RecordsList records={registros} />
+          </PanelCard>
+
+          <div className="space-y-6">
+            <PanelCard title="Licencias de conducción">
+              {licencias.length === 0 ? (
+                <p className="text-sm text-slate-400">Sin licencias.</p>
+              ) : (
+                <ul className="divide-y divide-white/5">
+                  {licencias.map((license) => (
+                    <li key={license.id} className="flex items-center justify-between gap-3 py-3">
+                      <span className="font-mono text-base font-bold text-butter-300">{license.categoria}</span>
+                      <span className="flex items-center gap-3">
+                        <span className="text-xs text-slate-500">{formatDate(license.createdAt)}</span>
+                        <Badge>{license.estado}</Badge>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PanelCard>
+
+            <PanelCard title="Vehículos">
+              {vehiculos.length === 0 ? (
+                <p className="text-sm text-slate-400">Sin vehículos registrados.</p>
+              ) : (
+                <ul className="divide-y divide-white/5">
+                  {vehiculos.map((car) => (
+                    <li key={car.id} className="flex items-center justify-between gap-3 py-3">
+                      <span className="min-w-0">
+                        <span className="block font-mono text-sm font-bold text-white">{car.placa}</span>
+                        <span className="block truncate text-xs text-slate-400">
+                          {car.marca} {car.modelo} · {car.color}
+                        </span>
+                      </span>
+                      <Badge>{car.estado}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PanelCard>
+
+            <PanelCard title="Procesos judiciales">
+              {casos.length === 0 ? (
+                <p className="text-sm text-slate-400">Sin procesos.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {casos.map((item) => (
+                    <li key={item.id} className="glass-soft p-3.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-butter-300">{item.radicado}</span>
+                        <Badge>{item.estado}</Badge>
+                      </div>
+                      <p className="mt-1.5 text-sm font-semibold text-white">{item.titulo}</p>
+                      {item.sentencia && <p className="mt-1 text-xs text-slate-300">Sentencia: {item.sentencia}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PanelCard>
+          </div>
         </div>
       </div>
     );

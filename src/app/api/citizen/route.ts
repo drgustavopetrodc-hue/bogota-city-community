@@ -130,7 +130,14 @@ export async function GET() {
   try {
     const citizen = await prisma.citizen.findUnique({
       where: { discordId },
-      include: { transacciones: { orderBy: { createdAt: "desc" }, take: 25 } },
+      include: {
+        transacciones: { orderBy: { createdAt: "desc" }, take: 25 },
+        // Lo que generan los paneles institucionales (Ponal, Movilidad, Corte Suprema)
+        registros: { orderBy: { createdAt: "desc" }, take: 50 },
+        licencias: { orderBy: { createdAt: "desc" } },
+        vehiculos: { orderBy: { createdAt: "desc" } },
+        casos: { orderBy: { createdAt: "desc" }, take: 20 },
+      },
     });
     return NextResponse.json({ citizen });
   } catch (error) {
