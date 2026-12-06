@@ -60,6 +60,43 @@ const initialForm: CitizenForm = {
 
 const money = new Intl.NumberFormat("es-CO");
 
+function getExpeditionDate() {
+  const date = new Intl.DateTimeFormat("es-CO", {
+    timeZone: "America/Bogota",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })
+    .format(new Date())
+    .replace(/\./g, "")
+    .replace(/ /g, "-")
+    .toLocaleUpperCase("es-CO");
+
+  return `${date} BOGOTA D.C.`;
+}
+
+function createNuip() {
+  const dateParts = new Intl.DateTimeFormat("es-CO", {
+    timeZone: "America/Bogota",
+    year: "2-digit",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) =>
+    dateParts.find((datePart) => datePart.type === type)?.value;
+  const year = part("year");
+  const month = part("month");
+  const day = part("day");
+  if (!year || !month || !day) {
+    throw new Error("No se pudo generar el NUIP.");
+  }
+
+  const randomValue = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(randomValue);
+  const suffix = String(randomValue[0] % 10_000).padStart(4, "0");
+  return `${year}${month}${day}${suffix}`;
+}
+
 async function readResponse(response: Response): Promise<ApiResponse> {
   try {
     return (await response.json()) as ApiResponse;
@@ -81,6 +118,14 @@ function PortalContent() {
   const [amount, setAmount] = useState("");
   const [concept, setConcept] = useState("");
   const cardRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setForm((current) => ({
+      ...current,
+      nuip: current.nuip || createNuip(),
+      expedicion: getExpeditionDate(),
+    }));
+  }, []);
 
   const notify = useCallback((type: Message["type"], text: string) => {
     setMessage({ type, text });
@@ -117,18 +162,28 @@ function PortalContent() {
   const generateNuip = () => {
     setForm((current) => ({
       ...current,
-      nuip: String(Math.floor(1_000_000_000 + Math.random() * 9_000_000_000)),
+      nuip: createNuip(),
     }));
   };
 
   const registerCitizen = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
+    const registration = {
+      ...form,
+      nuip: form.nuip || createNuip(),
+      expedicion: getExpeditionDate(),
+    };
+    setForm((current) => ({
+      ...current,
+      nuip: registration.nuip,
+      expedicion: registration.expedicion,
+    }));
     try {
       const response = await fetch("/api/citizen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(registration),
       });
       const data = await readResponse(response);
       if (!response.ok || !data.citizen) {
@@ -174,7 +229,7 @@ function PortalContent() {
 
   const copyServerCode = async () => {
     try {
-      await navigator.clipboard.writeText("BOGOTA26");
+      await navigator.clipboard.writeText("BGRP");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 3000);
     } catch {
@@ -302,8 +357,8 @@ function PortalContent() {
               Bogota City Community
             </h1>
             <p className="mt-5 max-w-2xl leading-7 text-slate-300">
-              Servidor de simulacion colombiana. Inicia sesion con Discord para
-              registrar tu cedula unica y acceder al sistema bancario ciudadano.
+              Servidor colombiano de roleplay en ER:LC. Inicia sesion con Discord
+              para registrar tu credencial y acceder al sistema bancario ciudadano.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a
@@ -397,18 +452,21 @@ function PortalContent() {
                     NUIP
                     <input
                       required
+                      readOnly
                       value={form.nuip}
-                      onChange={(event) => updateForm("nuip", event.target.value)}
-                      placeholder="Numero de identificacion"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      aria-describedby="nuip-help"
+                      className="mt-1 w-full cursor-default rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
                     />
+                    <span id="nuip-help" className="mt-1 block text-xs font-normal text-slate-500">
+                      Se genera automáticamente con la fecha actual.
+                    </span>
                   </label>
                   <button
                     type="button"
                     onClick={generateNuip}
                     className="rounded-lg border border-amber-500/50 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-slate-800"
                   >
-                    Generar
+                    Generar otro
                   </button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -441,7 +499,14 @@ function PortalContent() {
                       <option value="F">Femenino</option>
                     </select>
                   </label>
-                  <FormField label="Expedicion" value={form.expedicion} onChange={(value) => updateForm("expedicion", value)} required />
+                  <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+                    <p className="text-sm font-semibold text-slate-300">
+                      Fecha de expedicion automatica
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-amber-300">
+                      {form.expedicion || "Calculando fecha..."}
+                    </p>
+                  </div>
                 </div>
                 <button
                   disabled={loading}
@@ -642,95 +707,162 @@ function CitizenCard({
 }) {
   const avatar =
     data.robloxAvatarUrl ||
-    "https://placehold.co/240x320/10233f/e2e8f0?text=AVATAR";
+    "https://placehold.co/240x320/f3f4f6/1e3a8a?text=AVATAR+ROBLOX";
 
   return (
     <article
       ref={cardRef}
-      aria-label="Credencial ciudadana"
-      className="relative isolate overflow-hidden rounded-2xl border border-sky-200/20 bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 p-4 shadow-2xl shadow-black/30 sm:p-6"
+      aria-label="Credencial ficticia de roleplay"
+      className="relative mx-auto w-full overflow-hidden rounded-[2.2%] border border-slate-300 bg-white shadow-2xl"
+      style={{
+        aspectRatio: "1536 / 935",
+        backgroundImage: 'url("/cedula-colombia-fondo.png")',
+        backgroundSize: "100% 100%",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }}
     >
+      {/* Retrato principal: espacio fotográfico izquierdo */}
       <div
+        className="absolute overflow-hidden"
+        style={{
+          left: "4.2%",
+          top: "15.5%",
+          width: "33.5%",
+          height: "64.5%",
+          borderRadius: "5%",
+        }}
+      >
+        <img
+          src={avatar}
+          alt={data.robloxUsername ? `Avatar Roblox de ${data.robloxUsername}` : "Avatar Roblox"}
+          crossOrigin="anonymous"
+          className="h-full w-full object-cover"
+        />
+      </div>
+
+      {/* Datos: se ubican debajo de las etiquetas impresas en el fondo */}
+      <div
+        className="absolute font-semibold uppercase text-[#123b83]"
+        style={{ left: "39.1%", top: "17.5%", width: "44%", fontSize: "clamp(7px, 1.25vw, 16px)" }}
+      >
+        <p className="truncate">{data.apellidos || "APELLIDOS"}</p>
+      </div>
+
+      <div
+        className="absolute font-semibold uppercase text-[#123b83]"
+        style={{ left: "39.1%", top: "30.2%", width: "44%", fontSize: "clamp(7px, 1.25vw, 16px)" }}
+      >
+        <p className="truncate">{data.nombres || "NOMBRES"}</p>
+      </div>
+
+      <div
+        className="absolute font-semibold uppercase text-[#123b83]"
+        style={{ left: "39.1%", top: "43.2%", width: "18%", fontSize: "clamp(6px, 1.05vw, 13px)" }}
+      >
+        <p className="truncate">COLOMBIANA</p>
+      </div>
+
+      <div
+        className="absolute font-semibold text-[#123b83]"
+        style={{ left: "57.7%", top: "43.2%", width: "11%", fontSize: "clamp(6px, 1.05vw, 13px)" }}
+      >
+        <p className="truncate">{data.estatura ? `${data.estatura} m` : "—"}</p>
+      </div>
+
+      <div
+        className="absolute font-semibold uppercase text-[#123b83]"
+        style={{ left: "70.5%", top: "43.2%", width: "8%", fontSize: "clamp(6px, 1.05vw, 13px)" }}
+      >
+        <p>{data.sexo || "—"}</p>
+      </div>
+
+      <div
+        className="absolute font-semibold text-[#123b83]"
+        style={{ left: "39.1%", top: "53.5%", width: "42%", fontSize: "clamp(6px, 1.1vw, 14px)" }}
+      >
+        <p className="truncate">{formatCardDate(data.fechaNacimiento)}</p>
+      </div>
+
+      <div
+        className="absolute font-semibold uppercase text-[#123b83]"
+        style={{ left: "39.1%", top: "63.7%", width: "42%", fontSize: "clamp(6px, 1.1vw, 14px)" }}
+      >
+        <p className="truncate">{data.lugarNacimiento || "—"}</p>
+      </div>
+
+      <div
+        className="absolute font-semibold uppercase text-[#123b83]"
+        style={{ left: "39.1%", top: "76.1%", width: "42%", fontSize: "clamp(6px, 1.05vw, 13px)" }}
+      >
+        <p className="truncate">{data.expedicion || "—"}</p>
+      </div>
+
+      <div
+        className="absolute font-semibold text-[#123b83]"
+        style={{ left: "39.1%", top: "88.8%", width: "35%", fontSize: "clamp(6px, 1vw, 12px)" }}
+      >
+        <p className="truncate">NO APLICA · ROLEPLAY</p>
+      </div>
+
+      {/* NUIP de roleplay, añadido sin tapar las etiquetas del diseño */}
+      <div
+        className="absolute font-bold text-[#123b83]"
+        style={{ right: "4.5%", top: "14.5%", width: "17%", textAlign: "right", fontSize: "clamp(6px, 0.95vw, 12px)" }}
+      >
+        <p>NUIP RP</p>
+        <p className="font-mono">{formatNuip(data.nuip)}</p>
+      </div>
+
+      {/* Segundo avatar: recuadro pequeño derecho */}
+      <div
+        className="absolute overflow-hidden"
+        style={{
+          left: "87.4%",
+          top: "39.2%",
+          width: "6.8%",
+          height: "14.8%",
+          borderRadius: "18%",
+        }}
+      >
+        <img
+          src={avatar}
+          alt="Miniatura del avatar Roblox"
+          crossOrigin="anonymous"
+          className="h-full w-full object-cover"
+        />
+      </div>
+
+      {/* Firma en el espacio inferior izquierdo */}
+      <div
+        className="absolute truncate font-semibold italic text-[#123b83]"
+        style={{
+          left: "4.1%",
+          top: "83.5%",
+          width: "29%",
+          fontFamily: '"Segoe Script", "Brush Script MT", cursive',
+          fontSize: "clamp(8px, 1.35vw, 17px)",
+        }}
+      >
+        {[data.nombres, data.apellidos].filter(Boolean).join(" ") || "Firma del ciudadano"}
+      </div>
+
+      {/* Identificación visible como documento de ficción */}
+      <div
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
         aria-hidden="true"
-        className="absolute inset-0 -z-10 opacity-20 [background-image:radial-gradient(circle_at_80%_20%,#38bdf8_0,transparent_35%),radial-gradient(circle_at_10%_90%,#f59e0b_0,transparent_30%)]"
-      />
-      <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
-        <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.24em] text-sky-300 sm:text-xs">
-            Bogota City Community
-          </p>
-          <h3 className="mt-1 text-lg font-black uppercase tracking-wide text-white sm:text-xl">
-            Credencial ciudadana
-          </h3>
-          <p className="mt-1 text-[10px] uppercase tracking-widest text-slate-400">
-            Identidad de Bogota City Community
-          </p>
-        </div>
-        <span className="max-w-32 rounded-md border border-amber-300/60 bg-amber-300/10 px-2 py-1 text-center text-[9px] font-black uppercase leading-tight tracking-wider text-amber-200 sm:max-w-none sm:text-[10px]">
-          {preview ? "Vista previa" : "Credencial activa"}
+      >
+        <span
+          className="rotate-[-24deg] whitespace-nowrap border-y-2 border-red-700/70 px-3 py-1 text-center font-black uppercase tracking-[0.16em] text-red-700/75"
+          style={{ fontSize: "clamp(10px, 2vw, 25px)", backgroundColor: "rgba(255,255,255,.24)" }}
+        >
+          Documento ficticio · Sin validez legal
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-[88px_minmax(0,1fr)] gap-4 sm:grid-cols-[124px_minmax(0,1fr)] sm:gap-6">
-        <div className="space-y-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={avatar}
-            alt={
-              data.robloxUsername
-                ? `Avatar de Roblox de ${data.robloxUsername}`
-                : "Espacio para el avatar del ciudadano"
-            }
-            className="aspect-[3/4] w-full rounded-lg border border-white/20 bg-slate-800 object-cover"
-          />
-          <p className="truncate text-center text-[9px] font-bold uppercase tracking-wide text-slate-400">
-            {data.robloxUsername || "Avatar Roblox"}
-          </p>
-        </div>
-
-        <div className="min-w-0 space-y-3">
-          <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              Numero de identificacion
-            </p>
-            <p className="mt-0.5 break-all font-mono text-xl font-black tracking-wider text-amber-300 sm:text-2xl">
-              {formatNuip(data.nuip)}
-            </p>
-          </div>
-          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-            <CardField label="Apellidos" value={data.apellidos} />
-            <CardField label="Nombres" value={data.nombres} />
-            <CardField label="Nacimiento" value={formatCardDate(data.fechaNacimiento)} />
-            <CardField label="Lugar" value={data.lugarNacimiento} />
-            <CardField label="Estatura · RH" value={`${data.estatura || "—"} m · ${data.rh || "—"}`} />
-            <CardField label="Sexo" value={data.sexo || "—"} />
-            <CardField label="Expedicion" value={data.expedicion} />
-          </div>
-          <div className="border-t border-white/10 pt-2">
-            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
-              Firma
-            </p>
-            <p
-              className="mt-0.5 min-h-8 truncate text-2xl italic text-amber-100 sm:text-3xl"
-              style={{ fontFamily: '"Segoe Script", "Brush Script MT", cursive' }}
-            >
-              {[data.nombres, data.apellidos].filter(Boolean).join(" ") ||
-                "Nombre del usuario"}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-        <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-slate-400 sm:text-[10px]">
-          Documento de la comunidad · No reemplaza una identificacion oficial
-        </p>
-        <div aria-hidden="true" className="flex h-1.5 w-14 overflow-hidden rounded-full">
-          <span className="w-1/3 bg-yellow-400" />
-          <span className="w-1/3 bg-blue-400" />
-          <span className="w-1/3 bg-red-400" />
-        </div>
-      </div>
+      <span className="absolute bottom-[1.3%] right-[2%] rounded bg-white/75 px-1.5 py-0.5 text-[clamp(5px,0.55vw,8px)] font-bold uppercase text-red-800">
+        {preview ? "Vista previa RP" : "Credencial RP"}
+      </span>
     </article>
   );
 }
