@@ -347,26 +347,16 @@ function PortalContent() {
               </button>
             </div>
           ) : citizen ? (
-            <div className="mt-5 grid gap-6 md:grid-cols-[1fr_auto]">
-              <div className="rounded-xl border border-emerald-800 bg-emerald-950/30 p-5">
-                <p className="font-bold text-emerald-300">Ciudadano registrado</p>
-                <p className="mt-2 text-sm text-slate-300">
-                  Tu identidad esta vinculada a Discord. NUIP:{" "}
-                  <span className="font-mono font-bold text-white">{citizen.nuip}</span>
-                </p>
-                <p className="mt-3 text-lg font-bold text-white">
-                  {citizen.nombres} {citizen.apellidos}
-                </p>
+            <div className="mt-5 space-y-5">
+              <p className="rounded-lg border border-emerald-800 bg-emerald-950/30 px-4 py-3 text-sm font-semibold text-emerald-300">
+                Ciudadano registrado y vinculado a Discord
+              </p>
+              <div className="mx-auto w-full max-w-3xl">
+                <CitizenCard data={citizen} />
               </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={citizen.robloxAvatarUrl}
-                alt={`Avatar de Roblox de ${citizen.robloxUsername}`}
-                className="h-36 w-36 rounded-xl border border-slate-700 object-cover"
-              />
             </div>
           ) : (
-            <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_20rem]">
+            <div className="mt-5 space-y-7">
               <form onSubmit={registerCitizen} className="space-y-4">
                 <div className="flex items-end gap-3">
                   <label className="flex-1 text-sm font-semibold text-slate-300">
@@ -427,25 +417,18 @@ function PortalContent() {
                   {loading ? "Registrando..." : "Emitir cedula unica"}
                 </button>
               </form>
-              <div className="rounded-xl border border-amber-500/30 bg-slate-950 p-5">
-                <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-                  Vista previa
-                </p>
-                <p className="mt-4 border-b border-slate-800 pb-3 text-sm font-bold">
-                  REPUBLICA DE COLOMBIA
-                  <br />
-                  CEDULA DE CIUDADANIA
-                </p>
-                <p className="mt-4 font-mono text-xl font-black text-white">
-                  {form.nuip || "NUIP"}
-                </p>
-                <p className="mt-4 text-xs text-slate-400">APELLIDOS</p>
-                <p className="font-bold text-white">{form.apellidos || "---"}</p>
-                <p className="mt-3 text-xs text-slate-400">NOMBRES</p>
-                <p className="font-bold text-white">{form.nombres || "---"}</p>
-                <p className="mt-3 text-xs text-slate-400">
-                  EST: {form.estatura || "---"} | RH: {form.rh} | SEXO: {form.sexo}
-                </p>
+
+              <div className="mx-auto w-full max-w-3xl">
+                <div className="mb-3">
+                  <h2 className="font-bold text-white">Vista previa de la credencial</h2>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Los datos se actualizan mientras completas el formulario.
+                  </p>
+                </div>
+                <CitizenCard
+                  preview
+                  data={{ ...form, robloxAvatarUrl: "" }}
+                />
               </div>
             </div>
           )}
@@ -574,6 +557,140 @@ function FormField({
         className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
       />
     </label>
+  );
+}
+
+type CitizenCardData = Pick<
+  Citizen,
+  | "nuip"
+  | "nombres"
+  | "apellidos"
+  | "robloxUsername"
+  | "robloxAvatarUrl"
+  | "fechaNacimiento"
+  | "lugarNacimiento"
+  | "estatura"
+  | "rh"
+  | "sexo"
+  | "expedicion"
+>;
+
+function formatNuip(value: string) {
+  const digits = value.replace(/\D/g, "");
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".") || "Por asignar";
+}
+
+function formatCardDate(value: string) {
+  if (!value) return "Por completar";
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("es-CO", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+}
+
+function CitizenCard({
+  data,
+  preview = false,
+}: {
+  data: CitizenCardData;
+  preview?: boolean;
+}) {
+  const avatar =
+    data.robloxAvatarUrl ||
+    "https://placehold.co/240x320/10233f/e2e8f0?text=AVATAR";
+
+  return (
+    <article
+      aria-label="Credencial ficticia de ciudadano"
+      className="relative isolate overflow-hidden rounded-2xl border border-sky-200/20 bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 p-4 shadow-2xl shadow-black/30 sm:p-6"
+    >
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 opacity-20 [background-image:radial-gradient(circle_at_80%_20%,#38bdf8_0,transparent_35%),radial-gradient(circle_at_10%_90%,#f59e0b_0,transparent_30%)]"
+      />
+      <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.24em] text-sky-300 sm:text-xs">
+            Bogota City Community
+          </p>
+          <h3 className="mt-1 text-lg font-black uppercase tracking-wide text-white sm:text-xl">
+            Credencial ciudadana
+          </h3>
+          <p className="mt-1 text-[10px] uppercase tracking-widest text-slate-400">
+            Identidad de juego · ER:LC
+          </p>
+        </div>
+        <span className="max-w-32 rounded-md border border-amber-300/60 bg-amber-300/10 px-2 py-1 text-center text-[9px] font-black uppercase leading-tight tracking-wider text-amber-200 sm:max-w-none sm:text-[10px]">
+          {preview ? "Vista previa · no oficial" : "Ficticia · no oficial"}
+        </span>
+      </div>
+
+      <div className="mt-4 grid grid-cols-[88px_minmax(0,1fr)] gap-4 sm:grid-cols-[124px_minmax(0,1fr)] sm:gap-6">
+        <div className="space-y-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={avatar}
+            alt={
+              data.robloxUsername
+                ? `Avatar de Roblox de ${data.robloxUsername}`
+                : "Espacio para el avatar del ciudadano"
+            }
+            className="aspect-[3/4] w-full rounded-lg border border-white/20 bg-slate-800 object-cover"
+          />
+          <p className="truncate text-center text-[9px] font-bold uppercase tracking-wide text-slate-400">
+            {data.robloxUsername || "Avatar Roblox"}
+          </p>
+        </div>
+
+        <div className="min-w-0 space-y-3">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">
+              NUIP de juego
+            </p>
+            <p className="mt-0.5 break-all font-mono text-xl font-black tracking-wider text-amber-300 sm:text-2xl">
+              {formatNuip(data.nuip)}
+            </p>
+          </div>
+          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            <CardField label="Apellidos" value={data.apellidos} />
+            <CardField label="Nombres" value={data.nombres} />
+            <CardField label="Nacimiento" value={formatCardDate(data.fechaNacimiento)} />
+            <CardField label="Lugar" value={data.lugarNacimiento} />
+            <CardField label="Estatura · RH" value={`${data.estatura || "—"} m · ${data.rh || "—"}`} />
+            <CardField label="Sexo" value={data.sexo || "—"} />
+            <CardField label="Expedicion" value={data.expedicion} />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+        <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-slate-400 sm:text-[10px]">
+          Solo para roleplay · No es documento oficial
+        </p>
+        <div aria-hidden="true" className="flex h-1.5 w-14 overflow-hidden rounded-full">
+          <span className="w-1/3 bg-yellow-400" />
+          <span className="w-1/3 bg-blue-400" />
+          <span className="w-1/3 bg-red-400" />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function CardField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        {label}
+      </p>
+      <p className="break-words text-xs font-semibold text-slate-100 sm:text-sm">
+        {value || "Por completar"}
+      </p>
+    </div>
   );
 }
 
