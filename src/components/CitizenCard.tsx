@@ -9,6 +9,7 @@ import {
 import type { CitizenCardData } from "@/lib/types";
 
 const CEDULA_BACKGROUND = "/cedula-fondo.webp";
+const AVATAR_FALLBACK = "/avatar-placeholder.svg";
 const VALUE_FONT = "Roboto, Arial, Helvetica, sans-serif";
 
 const valueStyle = (left: string, top: string, width: string, size = "2.3cqw") => ({
@@ -33,9 +34,9 @@ export default function CitizenCard({
   preview?: boolean;
   cardRef: Ref<HTMLElement>;
 }) {
-  const avatar =
-    data.robloxAvatarUrl ||
-    "https://placehold.co/240x320/f3f4f6/1e3a8a?text=AVATAR+ROBLOX";
+  const avatar = data.robloxUsername
+    ? `/api/roblox/avatar?username=${encodeURIComponent(data.robloxUsername)}`
+    : AVATAR_FALLBACK;
 
   return (
     <article
@@ -76,7 +77,10 @@ export default function CitizenCard({
         <img
           src={avatar}
           alt={data.robloxUsername ? `Avatar Roblox de ${data.robloxUsername}` : "Avatar Roblox"}
-          crossOrigin="anonymous"
+          onError={(event) => {
+            event.currentTarget.onerror = null;
+            event.currentTarget.src = AVATAR_FALLBACK;
+          }}
           className="h-full w-full object-cover"
         />
       </div>
@@ -157,7 +161,10 @@ export default function CitizenCard({
         <img
           src={avatar}
           alt="Miniatura del avatar Roblox"
-          crossOrigin="anonymous"
+          onError={(event) => {
+            event.currentTarget.onerror = null;
+            event.currentTarget.src = AVATAR_FALLBACK;
+          }}
           className="h-full w-full object-cover"
         />
       </div>
