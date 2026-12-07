@@ -1,7 +1,7 @@
 "use client";
 
 import { SessionProvider } from "next-auth/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Header, MobileNav, TABS } from "@/components/Navigation";
 import CedulaSection from "@/components/sections/CedulaSection";
 import EconomySection from "@/components/sections/EconomySection";
@@ -16,7 +16,18 @@ function PortalContent() {
   const [tab, setTab] = useState<Tab>("inicio");
   const portal = useCitizen();
   const { access, hasAny } = usePanelAccess(portal.status === "authenticated");
-  const tabs = TABS.filter((item) => item.id !== "paneles" || hasAny);
+  const suspended = portal.sanciones.some((sanction) => sanction.status === "ACTIVA");
+  const tabs = TABS.filter((item) => {
+    if (item.id === "paneles") return hasAny;
+    if (item.id === "economia") return !suspended;
+    return true;
+  });
+
+  useEffect(() => {
+    if ((tab === "economia" && suspended) || (tab === "paneles" && !hasAny)) {
+      setTab("cedula");
+    }
+  }, [tab, suspended, hasAny]);
 
   const changeTab = (next: Tab) => {
     setTab(next);
@@ -55,6 +66,8 @@ function PortalContent() {
             updateForm={portal.updateForm}
             generateNuip={portal.generateNuip}
             registerCitizen={portal.registerCitizen}
+            payFine={portal.payFine}
+            sanciones={portal.sanciones}
             notify={portal.notify}
           />
         )}

@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
+import { hasActiveSanction } from "@/lib/access";
+import { listSanctions } from "@/lib/sanctions";
 
 const placeholderAvatar =
   "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";
@@ -161,7 +163,8 @@ export async function GET() {
         citizen = { ...citizen, robloxAvatarUrl: avatar.url };
       }
     }
-    return NextResponse.json({ citizen });
+    const sanciones = await listSanctions(guildId, discordId);
+    return NextResponse.json({ citizen, sanciones });
   } catch (error) {
     console.error("No se pudo consultar el ciudadano:", error);
     return NextResponse.json(
@@ -178,6 +181,12 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Debes iniciar sesion con Discord." },
       { status: 401 },
+    );
+  }
+  if (await hasActiveSanction(discordId)) {
+    return NextResponse.json(
+      { error: "Tu acceso al portal está suspendido por una sanción vigente." },
+      { status: 403 },
     );
   }
 

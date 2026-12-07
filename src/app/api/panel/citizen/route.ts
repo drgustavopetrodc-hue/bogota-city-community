@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { fail, requirePanel } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
+import { getSharedGuildId } from "@/lib/shared-citizen";
+import { listSanctions } from "@/lib/sanctions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +23,15 @@ export async function GET(request: Request) {
   const nuip = params.get("nuip")?.trim();
 
   if (nuip) {
+    const guild = getSharedGuildId();
+    if (guard.access.admin && !guild) {
+      return fail("Configura GUILD_ID para consultar sanciones del bot.", 503);
+    }
     const citizen = await prisma.citizen.findUnique({
       where: { nuip },
       select: {
         ...publicSelect,
+        discordId: true,
         fechaNacimiento: true,
         efectivo: guard.access.admin,
         banco: guard.access.admin,
@@ -35,7 +42,11 @@ export async function GET(request: Request) {
       },
     });
     if (!citizen) return fail("No existe un ciudadano con ese NUIP.", 404);
-    return NextResponse.json({ citizen });
+    const { discordId, ...profile } = citizen;
+    const sanciones = guard.access.admin ? await listSanctions(guild!, discordId) : undefined;
+    return NextResponse.json({
+      citizen: { ...profile, ...(sanciones ? { sanciones } : {}) },
+    });
   }
 
   const q = (params.get("q") ?? "").trim().slice(0, 60);

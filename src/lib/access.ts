@@ -24,12 +24,24 @@ const NO_ACCESS: PanelAccess = { ponal: false, movilidad: false, corte: false, a
 const cache = new Map<string, { at: number; roles: string[] }>();
 const TTL_MS = 60_000;
 
+export async function hasActiveSanction(discordId: string): Promise<boolean> {
+  const guild = process.env.GUILD_ID || process.env.DISCORD_GUILD_ID;
+  if (!guild) return false;
+  const rows = await prisma.$queryRaw<Array<{ active: number }>>`
+    SELECT 1 AS active FROM sanciones
+    WHERE guild = ${guild} AND user = ${discordId}
+      AND COALESCE(revocada, 0) = 0 AND date + duracion > ${Date.now()}
+    LIMIT 1
+  `;
+  return rows.length > 0;
+}
+
 async function fetchRoles(discordId: string): Promise<string[]> {
   const cached = cache.get(discordId);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.roles;
 
-  const token = process.env.DISCORD_BOT_TOKEN || process.env.TOKEN;
-  const guild = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
+  const token = process.env.TOKEN || process.env.DISCORD_BOT_TOKEN;
+  const guild = process.env.GUILD_ID || process.env.DISCORD_GUILD_ID;
   if (!token || !guild) {
     console.error(
       "Panel access is unavailable: configure DISCORD_BOT_TOKEN/TOKEN and DISCORD_GUILD_ID/GUILD_ID.",
@@ -65,6 +77,7 @@ function envIds(name: string) {
 
 export async function getAccess(discordId: string | undefined): Promise<PanelAccess> {
   if (!discordId) return NO_ACCESS;
+  if (await hasActiveSanction(discordId)) return NO_ACCESS;
   const roles = await fetchRoles(discordId);
   const has = (panel: PanelId) => envIds(ROLE_ENV[panel]).some((id) => roles.includes(id));
   const admin = has("admin");

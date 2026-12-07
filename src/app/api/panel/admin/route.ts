@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { audit, fail, isObject, requirePanel, str } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
+import { getSharedGuildId } from "@/lib/shared-citizen";
 
 export const dynamic = "force-dynamic";
 
@@ -34,9 +35,20 @@ export async function POST(request: Request) {
   const before = await prisma.citizen.findUnique({ where: { nuip } });
   if (!before) return fail("No existe un ciudadano con ese NUIP.", 404);
 
-  await prisma.citizen.update({
-    where: { id: before.id },
-    data: { efectivo: values[0], banco: values[1], multas: values[2] },
+  const guild = getSharedGuildId();
+  if (!guild) return fail("Configura GUILD_ID para sincronizar los saldos con el bot.", 503);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.citizen.update({
+      where: { id: before.id },
+      data: { efectivo: values[0], banco: values[1], multas: values[2] },
+    });
+    await tx.$executeRaw`
+      INSERT INTO eco (guild, user, cash, bank)
+      VALUES (${guild}, ${before.discordId}, ${values[0]}, ${values[1]})
+      ON CONFLICT(guild, user) DO UPDATE
+      SET cash = excluded.cash, bank = excluded.bank
+    `;
   });
   await audit(
     guard,

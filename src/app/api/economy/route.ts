@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { hasActiveSanction } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
 
@@ -18,6 +19,12 @@ export async function POST(request: Request) {
   const discordId = session?.user?.discordId;
   if (!discordId) {
     return NextResponse.json({ error: "Sesion no valida." }, { status: 401 });
+  }
+  if (await hasActiveSanction(discordId)) {
+    return NextResponse.json(
+      { error: "Tu acceso al portal está suspendido por una sanción vigente." },
+      { status: 403 },
+    );
   }
 
   let body: Record<string, unknown>;

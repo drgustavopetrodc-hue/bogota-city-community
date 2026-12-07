@@ -162,11 +162,14 @@ function Stat({ label, value, danger = false }: { label: string; value: string; 
 
 const BADGE: Record<string, string> = {
   ACTIVO: "bg-emerald-400/15 text-emerald-300",
+  ACTIVA: "bg-emerald-400/15 text-emerald-300",
   PAGADO: "bg-sky-400/15 text-sky-300",
   VIGENTE: "bg-emerald-400/15 text-emerald-300",
   ABIERTO: "bg-sky-400/15 text-sky-300",
   SENTENCIADO: "bg-butter-300/15 text-butter-200",
   ANULADO: "bg-slate-400/15 text-slate-400",
+  VENCIDA: "bg-slate-400/15 text-slate-400",
+  REVOCADA: "bg-slate-400/15 text-slate-400",
   ARCHIVADO: "bg-slate-400/15 text-slate-400",
   BAJA: "bg-slate-400/15 text-slate-400",
   SUSPENDIDA: "bg-orange-400/15 text-orange-300",
@@ -190,10 +193,12 @@ export function Badge({ children }: { children: string }) {
 export function RecordsList({
   records,
   onAnnul,
+  onPay,
   busy = false,
 }: {
   records: PanelRecord[];
   onAnnul?: (record: PanelRecord) => void;
+  onPay?: (record: PanelRecord) => void;
   busy?: boolean;
 }) {
   if (records.length === 0) {
@@ -222,16 +227,33 @@ export function RecordsList({
               {record.emisor} · {formatDate(record.createdAt)}
             </p>
           </div>
-          {onAnnul && record.estado === "ACTIVO" && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onAnnul(record)}
-              className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold text-red-300 transition hover:bg-red-400/10 disabled:opacity-60"
-            >
-              Anular
-            </button>
-          )}
+          {(onPay && ["MULTA", "COMPARENDO", "SANCION"].includes(record.tipo) &&
+            record.estado === "ACTIVO" && record.monto > 0) ||
+          (onAnnul && record.estado === "ACTIVO") ? (
+            <div className="flex shrink-0 flex-col gap-1">
+              {onPay && ["MULTA", "COMPARENDO", "SANCION"].includes(record.tipo) &&
+                record.estado === "ACTIVO" && record.monto > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onPay(record)}
+                    className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-400/10 disabled:opacity-60"
+                  >
+                    {busy ? "Procesando…" : "Pagar"}
+                  </button>
+                )}
+              {onAnnul && record.estado === "ACTIVO" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onAnnul(record)}
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-red-300 transition hover:bg-red-400/10 disabled:opacity-60"
+                >
+                  Anular
+                </button>
+              )}
+            </div>
+          ) : null}
         </li>
       ))}
     </ul>

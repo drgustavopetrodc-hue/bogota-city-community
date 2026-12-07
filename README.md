@@ -90,6 +90,13 @@ personaje se mantienen separadas porque el portal tiene un solo expediente por
 cuenta de Discord. El despliegue combinado requiere Node.js **22.13 o posterior**
 y almacenamiento persistente.
 
+Los ajustes de efectivo y banco desde Administración también se escriben en la
+economía del bot. Las sanciones aplicadas desde ese panel se guardan en el mismo
+historial `sanciones` del comando `/sancion`, siguen sus niveles progresivos y
+aplican el timeout de Discord. Mientras estén vigentes, bloquean operaciones y
+paneles del portal; cada usuario puede consultar su historial y Administración
+puede consultar el de cualquier ciudadano.
+
 1. Despliega este repositorio como una aplicación **Node.js** con Node.js 22.13
    o posterior. Instala las dependencias (`npm install`) y construye el portal
    (`npm run build`) antes de iniciar. Usa `npm start` como comando de inicio.
@@ -103,12 +110,12 @@ y almacenamiento persistente.
    El script inicia Next.js y el bot en el mismo servicio. Detén el despliegue
    anterior del bot antes de arrancar este, para evitar dos procesos conectados
    con el mismo token.
-2. Configura las variables de `.env.example` en el panel. `TOKEN` o
-   `DISCORD_BOT_TOKEN` debe contener el token del bot; `GUILD_ID` o
-   `DISCORD_GUILD_ID` debe ser el ID del servidor. La web utiliza esas variables
-   para cargar avatares y consultar los roles de acceso. Configura también los
-   IDs de rol `DISCORD_ROLE_*` que correspondan. Actualiza `NEXTAUTH_URL` y el
-   callback OAuth de Discord al dominio HTTPS del portal.
+2. Configura las variables de `.env.example` en el panel. `TOKEN` debe contener
+   el token válido que usa el bot; la web prioriza esa misma variable. Si también
+   defines `DISCORD_BOT_TOKEN`, debe ser idéntico. `GUILD_ID` debe ser el ID del
+   servidor; si también defines `DISCORD_GUILD_ID`, usa el mismo ID. Configura
+   los IDs de rol `DISCORD_ROLE_*` que correspondan. Actualiza `NEXTAUTH_URL` y
+   el callback OAuth de Discord al dominio HTTPS del portal.
 3. Usa `DATABASE_URL=file:./bot/data/bot.db`. Conserva este archivo y el disco
    entre reinicios y despliegues. El archivo de base de datos no se incluye en
    Git para proteger los datos del servidor. El ZIP de despliegue preparado

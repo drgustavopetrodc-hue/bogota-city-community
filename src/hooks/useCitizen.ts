@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { createNuip, getExpeditionDate, initialForm, readResponse } from "@/lib/format";
-import type { BankAction, Citizen, CitizenForm, Message } from "@/lib/types";
+import type { BankAction, Citizen, CitizenForm, Message, SanctionEntry } from "@/lib/types";
 
 /**
  * Toda la lógica de datos del portal: sesión, registro de cédula,
@@ -13,6 +13,7 @@ import type { BankAction, Citizen, CitizenForm, Message } from "@/lib/types";
 export function useCitizen() {
   const { data: session, status } = useSession();
   const [citizen, setCitizen] = useState<Citizen | null>(null);
+  const [sanciones, setSanciones] = useState<SanctionEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [form, setForm] = useState<CitizenForm>(initialForm);
@@ -33,6 +34,7 @@ export function useCitizen() {
   useEffect(() => {
     if (status !== "authenticated") {
       setCitizen(null);
+      setSanciones([]);
       return;
     }
 
@@ -42,6 +44,7 @@ export function useCitizen() {
         const data = await readResponse(response);
         if (!response.ok) throw new Error(data.error ?? "No se pudo cargar tu registro.");
         if (active) setCitizen(data.citizen ?? null);
+        if (active) setSanciones(data.sanciones ?? []);
       })
       .catch((error: unknown) => {
         if (active) {
@@ -124,10 +127,34 @@ export function useCitizen() {
     }
   };
 
+  const payFine = async (recordId: string) => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/citizen/fines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: recordId }),
+      });
+      const data = await readResponse(response);
+      if (!response.ok || !data.citizen) {
+        throw new Error(data.error ?? "No se pudo pagar la multa.");
+      }
+      setCitizen(data.citizen);
+      notify("success", "Multa pagada. Tu saldo y expediente se actualizaron.");
+      return true;
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Error al pagar la multa.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return {
     session,
     status,
     citizen,
+    sanciones,
     loading,
     message,
     form,
@@ -136,5 +163,6 @@ export function useCitizen() {
     generateNuip,
     registerCitizen,
     operateBank,
+    payFine,
   };
 }

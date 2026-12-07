@@ -122,7 +122,7 @@ function formatNuip(value: string) {
 }
 
 export function getSharedGuildId(): string | null {
-  return process.env.DISCORD_GUILD_ID || process.env.GUILD_ID || null;
+  return process.env.GUILD_ID || process.env.DISCORD_GUILD_ID || null;
 }
 
 export async function syncSharedCitizen(

@@ -7,7 +7,7 @@ import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { formatCardDate, formatExpedition, formatExpiry, formatNuip, formatPlace, money } from "@/lib/format";
 import { formatDate } from "@/lib/panelApi";
-import type { Citizen, CitizenForm } from "@/lib/types";
+import type { Citizen, CitizenForm, SanctionEntry } from "@/lib/types";
 import { Badge, PanelCard, RecordsList } from "../panels/shared";
 import CitizenCard from "../CitizenCard";
 import { CheckIcon, DiscordIcon, DownloadIcon, IdIcon, RefreshIcon } from "../icons";
@@ -30,6 +30,8 @@ export default function CedulaSection({
   updateForm,
   generateNuip,
   registerCitizen,
+  payFine,
+  sanciones,
   notify,
 }: {
   session: Session | null;
@@ -39,10 +41,13 @@ export default function CedulaSection({
   updateForm: (field: keyof CitizenForm, value: string) => void;
   generateNuip: () => void;
   registerCitizen: (event: FormEvent<HTMLFormElement>) => void;
+  payFine: (recordId: string) => Promise<boolean>;
+  sanciones: SanctionEntry[];
   notify: (type: "success" | "error", text: string) => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const [downloading, setDownloading] = useState(false);
+  const suspended = sanciones.some((sanction) => sanction.status === "ACTIVA");
 
   const downloadCard = async () => {
     const card = cardRef.current;
@@ -156,10 +161,20 @@ export default function CedulaSection({
                 $ {money.format(citizen.multas)} COP
               </b>
             </p>
-            <RecordsList records={registros} />
+            <p className="mb-3 text-xs text-slate-500">
+              {suspended
+                ? "No puedes pagar multas mientras tu acceso al portal esté suspendido."
+                : "Paga las multas activas con tu efectivo primero y luego con el saldo bancario."}
+            </p>
+            <RecordsList
+              records={registros}
+              onPay={suspended ? undefined : (record) => void payFine(record.id)}
+              busy={loading}
+            />
           </PanelCard>
 
           <div className="space-y-6">
+            <SanctionsHistory sanctions={sanciones} />
             <PanelCard title="Licencias de conducción">
               {licencias.length === 0 ? (
                 <p className="text-sm text-slate-400">Sin licencias.</p>
@@ -222,6 +237,15 @@ export default function CedulaSection({
     );
   }
 
+  if (suspended) {
+    return (
+      <div className="stagger space-y-6">
+        <SectionHeading eyebrow="Registro civil" title="Tramita tu cédula" />
+        <SanctionsHistory sanctions={sanciones} />
+      </div>
+    );
+  }
+
   return (
     <div className="stagger space-y-6">
       <SectionHeading
@@ -229,6 +253,7 @@ export default function CedulaSection({
         title="Tramita tu cédula"
         description="Completa tus datos. La credencial se actualiza en vivo mientras escribes."
       />
+      <SanctionsHistory sanctions={sanciones} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_1fr]">
         <form onSubmit={registerCitizen} className="glass space-y-5 p-5 sm:p-6">
@@ -294,5 +319,37 @@ export default function CedulaSection({
         </div>
       </div>
     </div>
+  );
+}
+
+function SanctionsHistory({ sanctions }: { sanctions: SanctionEntry[] }) {
+  const active = sanctions.some((sanction) => sanction.status === "ACTIVA");
+
+  return (
+    <PanelCard title="Mis sanciones">
+      {active && (
+        <p className="mb-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">
+          Tienes una sanción vigente. Las operaciones y los paneles están suspendidos hasta su vencimiento o revocación.
+        </p>
+      )}
+      {sanctions.length === 0 ? (
+        <p className="text-sm text-slate-400">No tienes sanciones registradas.</p>
+      ) : (
+        <ul className="divide-y divide-white/5">
+          {sanctions.map((sanction) => (
+            <li key={sanction.id} className="py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge>{sanction.status}</Badge>
+                <span className="text-xs text-slate-400">Nivel {sanction.nivel}</span>
+              </div>
+              <p className="mt-1.5 text-sm text-slate-200">{sanction.reason}</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {formatDate(sanction.createdAt)} · vence {formatDate(sanction.expiresAt)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PanelCard>
   );
 }

@@ -46,7 +46,7 @@ export type CitizenForm = {
   expedicion: string;
 };
 
-export type ApiResponse = { citizen?: Citizen; error?: string };
+export type ApiResponse = { citizen?: Citizen; sanciones?: SanctionEntry[]; error?: string };
 
 export type BankAction = "transferir" | "retirar" | "consignar";
 
@@ -109,6 +109,17 @@ export type PanelCase = {
   createdAt: string;
   citizen?: { nuip: string; nombres: string; apellidos: string } | null;
 };
+export type SanctionEntry = {
+  id: number;
+  reason: string;
+  nivel: number;
+  duracion: number;
+  revocada: boolean;
+  mod: string;
+  createdAt: string;
+  expiresAt: string;
+  status: "ACTIVA" | "VENCIDA" | "REVOCADA";
+};
 export type PanelProfile = PanelCitizenSummary & {
   fechaNacimiento: string;
   efectivo?: number;
@@ -117,6 +128,7 @@ export type PanelProfile = PanelCitizenSummary & {
   licencias: PanelLicense[];
   vehiculos: PanelVehicle[];
   casos: PanelCase[];
+  sanciones?: SanctionEntry[];
 };
 export type AuditEntry = {
   id: string;

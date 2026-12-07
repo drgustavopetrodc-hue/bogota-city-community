@@ -59,7 +59,7 @@ async function fetchAvatar(id: string, token: string | undefined) {
 }
 
 export async function GET() {
-  const token = process.env.DISCORD_BOT_TOKEN || process.env.TOKEN;
+  const token = process.env.TOKEN || process.env.DISCORD_BOT_TOKEN;
   if (!token) {
     console.error("Team avatars are using Discord defaults: configure DISCORD_BOT_TOKEN or TOKEN.");
   }
