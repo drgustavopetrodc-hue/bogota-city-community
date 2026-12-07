@@ -52,7 +52,7 @@ src/
     Navigation.tsx            cabecera y barra inferior móvil
     CitizenCard.tsx           credencial (posiciones calibradas sobre la imagen)
     ui.tsx / icons.tsx        campos, avisos, estados vacíos e iconos
-    sections/                 Inicio, Cédula y Economía
+    sections/                 Inicio, Ciudadanía, Economía y paneles
   hooks/useCitizen.ts         sesión, registro de cédula y operaciones bancarias
   lib/                        tipos y funciones de formato
 ```
@@ -96,6 +96,14 @@ historial `sanciones` del comando `/sancion`, siguen sus niveles progresivos y
 aplican el timeout de Discord. Mientras estén vigentes, bloquean operaciones y
 paneles del portal; cada usuario puede consultar su historial y Administración
 puede consultar el de cualquier ciudadano.
+
+La sección **Ciudadanía** contiene Cédula, Antecedentes y Trámites. En Trámites,
+el ciudadano puede presentar un examen básico de conducción para la categoría
+B1 (10 preguntas; mínimo 8 correctas). Las solicitudes aprobadas por el panel
+de Movilidad crean la licencia vigente; los rechazos requieren un motivo y
+permiten volver a solicitar. Al iniciar, `npm start` sincroniza el esquema
+Prisma con la base existente; conserva el archivo SQLite para mantener los
+datos actuales.
 
 1. Despliega este repositorio como una aplicación **Node.js** con Node.js 22.13
    o posterior. Instala las dependencias (`npm install`) y construye el portal

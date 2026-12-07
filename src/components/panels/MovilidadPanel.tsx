@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { panelFetch } from "@/lib/panelApi";
-import type { PanelRecord } from "@/lib/types";
+import { useCallback, useEffect, useState } from "react";
+import { formatDate, panelFetch } from "@/lib/panelApi";
+import type { LicenseApplicationEntry, PanelRecord } from "@/lib/types";
 import { FormField, SelectField } from "../ui";
 import { Badge, CitizenPicker, PanelCard, ProfileCard, RecordsList, useProfile, useRunner, type Notify } from "./shared";
 
 const CATEGORIAS = ["A1", "A2", "B1", "B2", "B3", "C1", "C2", "C3"].map((value) => ({ value, label: value }));
+type ApplicationQueueItem = LicenseApplicationEntry & {
+  citizen: { nuip: string; nombres: string; apellidos: string; robloxUsername: string };
+};
 
 export default function MovilidadPanel({ notify }: { notify: Notify }) {
   const { profile, load, refresh } = useProfile(notify);
@@ -14,6 +17,21 @@ export default function MovilidadPanel({ notify }: { notify: Notify }) {
   const [categoria, setCategoria] = useState("B1");
   const [vehicle, setVehicle] = useState({ placa: "", marca: "", modelo: "", color: "" });
   const [comparendo, setComparendo] = useState({ descripcion: "", monto: "" });
+  const [applications, setApplications] = useState<ApplicationQueueItem[]>([]);
+  const [rejectionReasons, setRejectionReasons] = useState<Record<string, string>>({});
+
+  const loadApplications = useCallback(async () => {
+    try {
+      const data = await panelFetch<{ applications: ApplicationQueueItem[] }>("/api/panel/movilidad");
+      setApplications(data.applications);
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudieron cargar las solicitudes.");
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    void loadApplications();
+  }, [loadApplications]);
 
   const call = async (action: () => Promise<unknown>, message: string) => {
     const ok = await run(action, message);
@@ -56,8 +74,84 @@ export default function MovilidadPanel({ notify }: { notify: Notify }) {
   const annul = (record: PanelRecord) =>
     call(() => panelFetch("/api/panel/records", { method: "PATCH", body: { id: record.id } }), "Comparendo anulado.");
 
+  const reviewApplication = async (id: string, status: "APROBADA" | "RECHAZADA") => {
+    const rejectionReason = rejectionReasons[id]?.trim() ?? "";
+    if (status === "RECHAZADA" && rejectionReason.length < 3) {
+      notify("error", "Escribe un motivo de al menos 3 caracteres para rechazar la solicitud.");
+      return;
+    }
+    const ok = await run(
+      () =>
+        panelFetch("/api/panel/movilidad", {
+          method: "PATCH",
+          body: { kind: "application", id, status, rejectionReason },
+        }),
+      status === "APROBADA" ? "Solicitud aprobada y licencia expedida." : "Solicitud rechazada.",
+    );
+    if (ok) {
+      setRejectionReasons((current) => ({ ...current, [id]: "" }));
+      await loadApplications();
+      await refresh();
+    }
+  };
+
   return (
     <div className="space-y-6">
+      <PanelCard title="Solicitudes de licencia B1">
+        {applications.length === 0 ? (
+          <p className="text-sm text-slate-400">No hay solicitudes pendientes de revisión.</p>
+        ) : (
+          <ul className="space-y-4">
+            {applications.map((application) => (
+              <li key={application.id} className="glass-soft space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-white">
+                      {application.citizen.nombres} {application.citizen.apellidos}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      NUIP {application.citizen.nuip} · @{application.citizen.robloxUsername}
+                    </p>
+                  </div>
+                  <Badge>{application.status}</Badge>
+                </div>
+                <p className="text-sm text-slate-300">
+                  Categoría {application.categoria} · examen {application.score}/10 · enviada {formatDate(application.createdAt)}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+                  <input
+                    value={rejectionReasons[application.id] ?? ""}
+                    onChange={(event) =>
+                      setRejectionReasons((current) => ({ ...current, [application.id]: event.target.value }))
+                    }
+                    maxLength={300}
+                    placeholder="Motivo obligatorio si se rechaza"
+                    aria-label={`Motivo de rechazo para ${application.citizen.nombres} ${application.citizen.apellidos}`}
+                    className="input"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void reviewApplication(application.id, "APROBADA")}
+                    className="btn-primary !py-2.5"
+                  >
+                    Aprobar y expedir
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || (rejectionReasons[application.id]?.trim().length ?? 0) < 3}
+                    onClick={() => void reviewApplication(application.id, "RECHAZADA")}
+                    className="rounded-xl border border-red-400/20 px-4 py-2.5 text-xs font-bold text-red-300 transition hover:bg-red-400/10 disabled:opacity-50"
+                  >
+                    Rechazar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </PanelCard>
+
       <CitizenPicker onSelect={load} />
       {profile && (
         <>

@@ -7,6 +7,29 @@ const CATEGORIAS = ["A1", "A2", "B1", "B2", "B3", "C1", "C2", "C3"];
 const LICENSE_STATES = ["VIGENTE", "SUSPENDIDA", "CANCELADA"];
 const VEHICLE_STATES = ["ACTIVO", "INMOVILIZADO", "BAJA"];
 
+class ReviewError extends Error {}
+
+export async function GET() {
+  const guard = await requirePanel(["movilidad"]);
+  if (!guard.ok) return guard.response;
+
+  const applications = await prisma.licenseApplication.findMany({
+    where: { status: "PENDIENTE" },
+    include: {
+      citizen: {
+        select: {
+          nuip: true,
+          nombres: true,
+          apellidos: true,
+          robloxUsername: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  return NextResponse.json({ applications });
+}
+
 export async function POST(request: Request) {
   const guard = await requirePanel(["movilidad"]);
   if (!guard.ok) return guard.response;
@@ -61,6 +84,68 @@ export async function PATCH(request: Request) {
 
   const body: unknown = await request.json().catch(() => null);
   if (!isObject(body)) return fail("Solicitud invalida.");
+
+  if (body.kind === "application") {
+    const id = str(body.id, 40);
+    const status = str(body.status, 20);
+    const rejectionReason = str(body.rejectionReason, 300);
+    if (!["APROBADA", "RECHAZADA"].includes(status)) return fail("Decisión inválida.");
+    if (status === "RECHAZADA" && rejectionReason.length < 3) {
+      return fail("Escribe un motivo para rechazar la solicitud.");
+    }
+
+    try {
+      const application = await prisma.$transaction(async (tx) => {
+        const current = await tx.licenseApplication.findUnique({
+          where: { id },
+          include: { citizen: { select: { id: true, nuip: true } } },
+        });
+        if (!current) throw new ReviewError("Solicitud de licencia no encontrada.");
+
+        const changed = await tx.licenseApplication.updateMany({
+          where: { id, status: "PENDIENTE" },
+          data: {
+            status,
+            rejectionReason: status === "RECHAZADA" ? rejectionReason : null,
+            reviewedBy: guard.tag,
+            reviewedAt: new Date(),
+          },
+        });
+        if (changed.count !== 1) throw new ReviewError("Esta solicitud ya fue revisada.");
+
+        if (status === "APROBADA") {
+          const existing = await tx.license.findFirst({
+            where: {
+              citizenId: current.citizen.id,
+              categoria: current.categoria,
+              estado: { not: "CANCELADA" },
+            },
+          });
+          if (existing) throw new ReviewError("El ciudadano ya tiene una licencia de esta categoría.");
+          await tx.license.create({
+            data: {
+              citizenId: current.citizen.id,
+              categoria: current.categoria,
+              emisor: guard.tag,
+            },
+          });
+        }
+        return current;
+      });
+
+      await audit(
+        guard,
+        `SOLICITUD_LICENCIA_${status}`,
+        `NUIP ${application.citizen.nuip}: categoría ${application.categoria}${status === "RECHAZADA" ? ` — ${rejectionReason}` : ""}`,
+      );
+      return NextResponse.json({ ok: true });
+    } catch (error) {
+      if (error instanceof ReviewError) return fail(error.message, 409);
+      console.error("No se pudo revisar la solicitud de licencia:", error);
+      return fail("No se pudo revisar la solicitud.", 500);
+    }
+  }
+
   const id = str(body.id, 40);
   const estado = str(body.estado, 20);
 

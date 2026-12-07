@@ -90,6 +90,16 @@ export type PanelRecord = {
   createdAt: string;
 };
 export type PanelLicense = { id: string; categoria: string; estado: string; createdAt: string };
+export type LicenseApplicationEntry = {
+  id: string;
+  categoria: string;
+  score: number;
+  status: "PENDIENTE" | "APROBADA" | "RECHAZADA";
+  rejectionReason: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
 export type PanelVehicle = {
   id: string;
   placa: string;

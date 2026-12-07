@@ -5,13 +5,16 @@ import type { Session } from "next-auth";
 import { toPng } from "html-to-image";
 import type { FormEvent } from "react";
 import { useRef, useState } from "react";
-import { formatCardDate, formatExpedition, formatExpiry, formatNuip, formatPlace, money } from "@/lib/format";
+import { formatCardDate, formatExpedition, formatExpiry, formatNuip, formatPlace } from "@/lib/format";
 import { formatDate } from "@/lib/panelApi";
 import type { Citizen, CitizenForm, SanctionEntry } from "@/lib/types";
-import { Badge, PanelCard, RecordsList } from "../panels/shared";
+import { Badge, PanelCard } from "../panels/shared";
 import CitizenCard from "../CitizenCard";
 import { CheckIcon, DiscordIcon, DownloadIcon, IdIcon, RefreshIcon } from "../icons";
 import { EmptyState, FormField, SectionHeading, SelectField } from "../ui";
+import AntecedentsSection from "./AntecedentsSection";
+import LicenseApplicationSection from "./LicenseApplicationSection";
+import SanctionsHistory from "./SanctionsHistory";
 
 const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((value) => ({
   value,
@@ -22,18 +25,7 @@ const SEX_OPTIONS = [
   { value: "F", label: "Femenino" },
 ];
 
-export default function CedulaSection({
-  session,
-  citizen,
-  form,
-  loading,
-  updateForm,
-  generateNuip,
-  registerCitizen,
-  payFine,
-  sanciones,
-  notify,
-}: {
+type CiudadaniaProps = {
   session: Session | null;
   citizen: Citizen | null;
   form: CitizenForm;
@@ -44,7 +36,72 @@ export default function CedulaSection({
   payFine: (recordId: string) => Promise<boolean>;
   sanciones: SanctionEntry[];
   notify: (type: "success" | "error", text: string) => void;
-}) {
+};
+
+type Subsection = "cedula" | "antecedentes" | "tramites";
+
+export default function CedulaSection(props: CiudadaniaProps) {
+  const [subsection, setSubsection] = useState<Subsection>("cedula");
+  const suspended = props.sanciones.some((sanction) => sanction.status === "ACTIVA");
+  const sections: { id: Subsection; label: string }[] = [
+    { id: "cedula", label: "Cédula" },
+    { id: "antecedentes", label: "Antecedentes" },
+    { id: "tramites", label: "Trámites" },
+  ];
+
+  if (!props.session) return <CedulaContent {...props} />;
+
+  return (
+    <div className="stagger space-y-6">
+      <SectionHeading eyebrow="Servicios ciudadanos" title="Ciudadanía" description="Consulta tu información y realiza trámites ciudadanos." />
+      <div role="tablist" aria-label="Subsecciones de Ciudadanía" className="flex flex-wrap gap-1 rounded-xl bg-black/25 p-1 sm:inline-flex">
+        {sections.map((section) => (
+          <button
+            key={section.id}
+            type="button"
+            role="tab"
+            aria-selected={subsection === section.id}
+            onClick={() => setSubsection(section.id)}
+            className={`rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+              subsection === section.id ? "bg-butter-300 text-ink-950" : "text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            {section.label}
+          </button>
+        ))}
+      </div>
+      {subsection === "cedula" && <CedulaContent {...props} />}
+      {subsection === "antecedentes" && (
+        <AntecedentsSection
+          citizen={props.citizen}
+          sanctions={props.sanciones}
+          suspended={suspended}
+          loading={props.loading}
+          payFine={props.payFine}
+        />
+      )}
+      {subsection === "tramites" && (
+        <LicenseApplicationSection
+          citizenExists={Boolean(props.citizen)}
+          suspended={suspended}
+          notify={props.notify}
+        />
+      )}
+    </div>
+  );
+}
+
+function CedulaContent({
+  session,
+  citizen,
+  form,
+  loading,
+  updateForm,
+  generateNuip,
+  registerCitizen,
+  sanciones,
+  notify,
+}: Omit<CiudadaniaProps, "payFine">) {
   const cardRef = useRef<HTMLElement>(null);
   const [downloading, setDownloading] = useState(false);
   const suspended = sanciones.some((sanction) => sanction.status === "ACTIVA");
@@ -102,10 +159,8 @@ export default function CedulaSection({
   }
 
   if (citizen) {
-    const registros = citizen.registros ?? [];
     const licencias = citizen.licencias ?? [];
     const vehiculos = citizen.vehiculos ?? [];
-    const casos = citizen.casos ?? [];
     const datos: [string, string][] = [
       ["NUIP", formatNuip(citizen.nuip)],
       ["Apellidos", citizen.apellidos],
@@ -154,27 +209,7 @@ export default function CedulaSection({
         </div>
 
         <div className="grid items-start gap-6 lg:grid-cols-2">
-          <PanelCard title="Antecedentes, multas y comparendos">
-            <p className="mb-4 text-sm text-slate-400">
-              Multas pendientes:{" "}
-              <b className={citizen.multas > 0 ? "text-red-300" : "text-emerald-300"}>
-                $ {money.format(citizen.multas)} COP
-              </b>
-            </p>
-            <p className="mb-3 text-xs text-slate-500">
-              {suspended
-                ? "No puedes pagar multas mientras tu acceso al portal esté suspendido."
-                : "Paga las multas activas con tu efectivo primero y luego con el saldo bancario."}
-            </p>
-            <RecordsList
-              records={registros}
-              onPay={suspended ? undefined : (record) => void payFine(record.id)}
-              busy={loading}
-            />
-          </PanelCard>
-
           <div className="space-y-6">
-            <SanctionsHistory sanctions={sanciones} />
             <PanelCard title="Licencias de conducción">
               {licencias.length === 0 ? (
                 <p className="text-sm text-slate-400">Sin licencias.</p>
@@ -207,25 +242,6 @@ export default function CedulaSection({
                         </span>
                       </span>
                       <Badge>{car.estado}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </PanelCard>
-
-            <PanelCard title="Procesos judiciales">
-              {casos.length === 0 ? (
-                <p className="text-sm text-slate-400">Sin procesos.</p>
-              ) : (
-                <ul className="space-y-3">
-                  {casos.map((item) => (
-                    <li key={item.id} className="glass-soft p-3.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-butter-300">{item.radicado}</span>
-                        <Badge>{item.estado}</Badge>
-                      </div>
-                      <p className="mt-1.5 text-sm font-semibold text-white">{item.titulo}</p>
-                      {item.sentencia && <p className="mt-1 text-xs text-slate-300">Sentencia: {item.sentencia}</p>}
                     </li>
                   ))}
                 </ul>
@@ -319,37 +335,5 @@ export default function CedulaSection({
         </div>
       </div>
     </div>
-  );
-}
-
-function SanctionsHistory({ sanctions }: { sanctions: SanctionEntry[] }) {
-  const active = sanctions.some((sanction) => sanction.status === "ACTIVA");
-
-  return (
-    <PanelCard title="Mis sanciones">
-      {active && (
-        <p className="mb-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">
-          Tienes una sanción vigente. Las operaciones y los paneles están suspendidos hasta su vencimiento o revocación.
-        </p>
-      )}
-      {sanctions.length === 0 ? (
-        <p className="text-sm text-slate-400">No tienes sanciones registradas.</p>
-      ) : (
-        <ul className="divide-y divide-white/5">
-          {sanctions.map((sanction) => (
-            <li key={sanction.id} className="py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge>{sanction.status}</Badge>
-                <span className="text-xs text-slate-400">Nivel {sanction.nivel}</span>
-              </div>
-              <p className="mt-1.5 text-sm text-slate-200">{sanction.reason}</p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {formatDate(sanction.createdAt)} · vence {formatDate(sanction.expiresAt)}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </PanelCard>
   );
 }

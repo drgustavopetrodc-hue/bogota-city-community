@@ -12,7 +12,7 @@ export const TABS: {
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
 }[] = [
   { id: "inicio", label: "Inicio", Icon: HomeIcon },
-  { id: "cedula", label: "Cédula", Icon: IdIcon },
+  { id: "cedula", label: "Ciudadanía", Icon: IdIcon },
   { id: "economia", label: "Economía", Icon: WalletIcon },
   { id: "paneles", label: "Paneles", Icon: ShieldIcon },
 ];
