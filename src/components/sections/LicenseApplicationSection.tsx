@@ -35,14 +35,18 @@ export default function LicenseApplicationSection({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!citizenExists) return;
     setLoading(true);
+    setLoadError(null);
     try {
       setData(await requestData<ApplicationData>("/api/citizen/license-application"));
     } catch (error) {
-      notify("error", error instanceof Error ? error.message : "No se pudo cargar el examen.");
+      const message = error instanceof Error ? error.message : "No se pudo cargar el examen.";
+      setLoadError(message);
+      notify("error", message);
     } finally {
       setLoading(false);
     }
@@ -54,7 +58,11 @@ export default function LicenseApplicationSection({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!data || Object.keys(answers).length !== data.questions.length) return;
+    if (!data) return;
+    if (answeredCount !== data.questions.length) {
+      setResult(`Responde todas las preguntas antes de enviar. Llevas ${answeredCount} de ${data.questions.length}.`);
+      return;
+    }
     setSubmitting(true);
     setResult(null);
     try {
@@ -72,10 +80,12 @@ export default function LicenseApplicationSection({
         setData((current) => current ? { ...current, application: response.application! } : current);
         setResult(`Aprobaste con ${response.score}/10. Tu solicitud quedó pendiente de revisión por Movilidad.`);
       } else {
-        setResult(`Obtuviste ${response.score}/10. Necesitas al menos ${response.passingScore} respuestas correctas. Puedes intentarlo de nuevo.`);
+        setResult(`No se envió la solicitud: obtuviste ${response.score}/10 y necesitas al menos ${response.passingScore} correctas. Puedes intentarlo de nuevo.`);
       }
     } catch (error) {
-      notify("error", error instanceof Error ? error.message : "No se pudo enviar la solicitud.");
+      const message = error instanceof Error ? error.message : "No se pudo enviar la solicitud.";
+      setResult(message);
+      notify("error", message);
     } finally {
       setSubmitting(false);
     }
@@ -84,6 +94,7 @@ export default function LicenseApplicationSection({
   const application = data?.application;
   const pending = application?.status === "PENDIENTE";
   const approved = application?.status === "APROBADA" && Boolean(data?.license);
+  const answeredCount = data?.questions.filter((question) => Number.isInteger(answers[question.id])).length ?? 0;
 
   if (!citizenExists) {
     return (
@@ -142,10 +153,22 @@ export default function LicenseApplicationSection({
           <p className="mb-5 text-xs text-slate-500">
             Este examen es una simulación para el servidor de roleplay; no reemplaza cursos ni evaluaciones oficiales.
           </p>
-          {loading || !data ? (
+          {loading ? (
             <p className="text-sm text-slate-400">Cargando preguntas…</p>
+          ) : loadError ? (
+            <div className="space-y-3">
+              <p className="text-sm text-red-200">{loadError}</p>
+              <button type="button" onClick={() => void load()} className="btn-ghost">
+                Volver a cargar
+              </button>
+            </div>
+          ) : !data ? (
+            <p className="text-sm text-slate-400">No se pudieron cargar las preguntas.</p>
           ) : (
             <form className="space-y-5" onSubmit={(event) => void submit(event)}>
+              <p className="text-xs font-semibold text-slate-400" aria-live="polite">
+                Respondidas: {answeredCount}/{data.questions.length}
+              </p>
               {data.questions.map((question, index) => (
                 <fieldset key={question.id} className="glass-soft space-y-3 p-4">
                   <legend className="px-1 text-sm font-semibold text-white">
@@ -159,7 +182,6 @@ export default function LicenseApplicationSection({
                         value={optionIndex}
                         checked={answers[question.id] === optionIndex}
                         onChange={() => setAnswers((current) => ({ ...current, [question.id]: optionIndex }))}
-                        required
                         className="mt-1 accent-amber-400"
                       />
                       <span>{option}</span>
@@ -174,10 +196,10 @@ export default function LicenseApplicationSection({
               )}
               <button
                 type="submit"
-                disabled={submitting || Object.keys(answers).length !== data.questions.length}
+                disabled={submitting}
                 className="btn-primary w-full"
               >
-                {submitting ? "Calificando…" : "Enviar respuestas"}
+                {submitting ? "Calificando…" : "Calificar examen y enviar solicitud"}
               </button>
             </form>
           )}
