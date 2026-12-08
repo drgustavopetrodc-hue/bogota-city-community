@@ -98,17 +98,20 @@ export async function evaluateOpenAnswers(answers: OpenAnswer[]): Promise<OpenAn
           continue;
         }
         const parsed: unknown = JSON.parse(content);
-        if (typeof parsed !== "object" || parsed === null || !("evaluations" in parsed) || !Array.isArray(parsed.evaluations)) {
+        const rawEvaluations = typeof parsed === "object" && parsed !== null && "evaluations" in parsed
+          ? parsed.evaluations
+          : null;
+        if (!Array.isArray(rawEvaluations)) {
           lastError = "La IA devolvió una evaluación con formato inválido.";
           continue;
         }
         const normalized = answers.flatMap((answer, index): OpenAnswerEvaluation[] => {
-          const item = parsed.evaluations.find((candidate) => (
+          const item = rawEvaluations.find((candidate) => (
             typeof candidate === "object"
             && candidate !== null
             && "questionId" in candidate
             && candidate.questionId === answer.questionId
-          )) ?? parsed.evaluations[index];
+          )) ?? rawEvaluations[index];
           if (typeof item !== "object" || item === null || !("score" in item)) return [];
           const rawScore = Number(item.score);
           if (!Number.isFinite(rawScore)) return [];
