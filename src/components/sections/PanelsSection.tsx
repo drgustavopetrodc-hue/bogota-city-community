@@ -1,29 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { PanelAccess, PanelId } from "@/lib/types";
-import AdminPanel from "../panels/AdminPanel";
-import CortePanel from "../panels/CortePanel";
-import MovilidadPanel from "../panels/MovilidadPanel";
-import PonalPanel from "../panels/PonalPanel";
-import type { Notify } from "../panels/shared";
+import { PanelCard } from "../panels/shared";
 import { EmptyState, SectionHeading } from "../ui";
 import { ShieldIcon } from "../icons";
 
-const PANELS: { id: PanelId; label: string; description: string }[] = [
-  { id: "ponal", label: "Ponal", description: "Policía Nacional: multas, capturas y antecedentes." },
-  { id: "movilidad", label: "Movilidad", description: "Secretaría de Movilidad: licencias, vehículos y comparendos." },
-  { id: "corte", label: "Corte Suprema", description: "Casos, sentencias y sanciones judiciales." },
-  { id: "admin", label: "Administración", description: "Gestión de ciudadanos, saldos y registro de actividad." },
+const PANELS: { id: PanelId; label: string; description: string; href: string }[] = [
+  { id: "ponal", label: "Policía Nacional", description: "Multas, capturas y antecedentes policiales.", href: "/instituciones/ponal" },
+  { id: "movilidad", label: "Secretaría de Movilidad", description: "Solicitudes de licencia, vehículos y comparendos.", href: "/instituciones/movilidad" },
+  { id: "corte", label: "Rama Judicial", description: "Casos, sentencias y sanciones judiciales.", href: "/instituciones/rama-judicial" },
+  { id: "admin", label: "Administración", description: "Gestión de ciudadanos, saldos y registro de actividad.", href: "/instituciones/administracion" },
 ];
 
-export default function PanelsSection({ access, notify }: { access: PanelAccess | null; notify: Notify }) {
+export default function PanelsSection({ access }: { access: PanelAccess | null }) {
   const available = PANELS.filter((panel) => access?.[panel.id]);
-  const [active, setActive] = useState<PanelId | null>(null);
-
-  useEffect(() => {
-    if (!active && available.length > 0) setActive(available[0].id);
-  }, [active, available]);
 
   if (available.length === 0) {
     return (
@@ -38,37 +29,20 @@ export default function PanelsSection({ access, notify }: { access: PanelAccess 
     );
   }
 
-  const current = available.find((panel) => panel.id === active) ?? available[0];
-
   return (
     <div className="stagger space-y-6">
-      <SectionHeading eyebrow="Instituciones" title={current.label} description={current.description} />
-
-      {available.length > 1 && (
-        <div role="tablist" aria-label="Paneles" className="flex flex-wrap gap-1 rounded-xl bg-black/25 p-1 sm:inline-flex">
-          {available.map((panel) => (
-            <button
-              key={panel.id}
-              type="button"
-              role="tab"
-              aria-selected={current.id === panel.id}
-              onClick={() => setActive(panel.id)}
-              className={`rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-                current.id === panel.id ? "bg-butter-300 text-ink-950" : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              {panel.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* key = al cambiar de panel se reinicia su estado */}
-      <div key={current.id}>
-        {current.id === "ponal" && <PonalPanel notify={notify} />}
-        {current.id === "movilidad" && <MovilidadPanel notify={notify} />}
-        {current.id === "corte" && <CortePanel notify={notify} />}
-        {current.id === "admin" && <AdminPanel notify={notify} />}
+      <SectionHeading eyebrow="Instituciones" title="Páginas institucionales" description="Cada área tiene su propia página privada. Solo verás las que permite tu rol de Discord." />
+      <div className="grid gap-4 md:grid-cols-2">
+        {available.map((panel) => (
+          <Link key={panel.id} href={panel.href} className="transition hover:-translate-y-0.5">
+            <PanelCard title={panel.label}>
+              <p className="text-sm text-slate-400">{panel.description}</p>
+              <span className="mt-4 inline-flex text-xs font-bold uppercase tracking-wider text-butter-300">
+                Abrir página →
+              </span>
+            </PanelCard>
+          </Link>
+        ))}
       </div>
     </div>
   );

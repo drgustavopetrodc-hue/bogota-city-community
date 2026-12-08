@@ -80,7 +80,7 @@ function PortalContent() {
             onTab={changeTab}
           />
         )}
-        {tab === "paneles" && <PanelsSection access={access} notify={portal.notify} />}
+        {tab === "paneles" && <PanelsSection access={access} />}
       </div>
 
       <footer className="mt-14 text-center text-xs text-slate-500">

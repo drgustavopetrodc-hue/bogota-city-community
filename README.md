@@ -60,7 +60,7 @@ src/
 Para ajustar las mariposas, edita `ButterflyBackground.tsx` (cantidad: `target`,
 velocidad: `speed`, tamaño: `scale`). Los colores del sitio están en `tailwind.config.ts`.
 
-## Paneles institucionales (Ponal, Movilidad, Corte Suprema, Administración)
+## Páginas institucionales (Policía, Movilidad, Rama Judicial, Administración)
 
 El acceso se decide por los **roles del servidor de Discord**. Agrega estas variables
 (cada rol admite varios IDs separados por coma). El bot debe estar dentro del servidor:
@@ -79,6 +79,12 @@ Después de actualizar el esquema de la base de datos, sincronízalo con:
 ```bash
 npm run db:sync
 ```
+
+Las páginas independientes son `/instituciones/ponal`,
+`/instituciones/movilidad`, `/instituciones/rama-judicial` y
+`/instituciones/administracion`. Se accede desde **Paneles** en el portal.
+Cada ruta valida la sesión de Discord y el rol correspondiente en el servidor;
+las API también vuelven a comprobar los permisos en cada operación.
 
 ## Bot y portal en Bot-Hosting.net
 
