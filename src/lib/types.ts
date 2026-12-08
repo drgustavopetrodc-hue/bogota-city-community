@@ -67,7 +67,15 @@ export type CitizenCardData = Pick<
 
 /* ---------- Paneles institucionales ---------- */
 
-export type PanelId = "ponal" | "movilidad" | "corte" | "admin";
+export type PanelId =
+  | "ponal"
+  | "movilidad"
+  | "corte"
+  | "admin"
+  | "fiscalia"
+  | "fiscaliaMando"
+  | "judicatura"
+  | "judicaturaMando";
 export type PanelAccess = Record<PanelId, boolean>;
 
 export type PanelCitizenSummary = {

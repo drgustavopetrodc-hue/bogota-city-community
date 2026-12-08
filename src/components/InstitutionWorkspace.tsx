@@ -8,16 +8,18 @@ import MovilidadPanel from "@/components/panels/MovilidadPanel";
 import PonalPanel from "@/components/panels/PonalPanel";
 import { PanelCard } from "@/components/panels/shared";
 import { Toast } from "@/components/ui";
-import type { Message, PanelAccess, PanelId } from "@/lib/types";
+import type { Message, PanelAccess } from "@/lib/types";
 import { SectionHeading } from "./ui";
 
-const INSTITUTIONS: { id: PanelId; title: string; description: string; href: string }[] = [
+type LegacyInstitution = "ponal" | "movilidad" | "corte" | "admin";
+
+const INSTITUTIONS: { id: "ponal" | "movilidad" | "judicial"; title: string; description: string; href: string }[] = [
   { id: "ponal", title: "Policía Nacional", description: "Multas, capturas, antecedentes e historial policial.", href: "/instituciones/ponal" },
   { id: "movilidad", title: "Secretaría de Movilidad", description: "Solicitudes de licencia, vehículos y comparendos.", href: "/instituciones/movilidad" },
-  { id: "corte", title: "Rama Judicial", description: "Casos judiciales, sentencias y sanciones.", href: "/instituciones/rama-judicial" },
+  { id: "judicial", title: "Rama Judicial", description: "Fiscalía General y Judicatura.", href: "/instituciones/rama-judicial" },
 ];
 
-const PAGE: Record<Exclude<PanelId, "admin">, { title: string; description: string }> = {
+const PAGE: Record<Exclude<LegacyInstitution, "admin">, { title: string; description: string }> = {
   ponal: { title: "Policía Nacional", description: "Gestión de registros, multas, capturas y antecedentes." },
   movilidad: { title: "Secretaría de Movilidad", description: "Gestión de licencias, solicitudes, vehículos y comparendos." },
   corte: { title: "Rama Judicial", description: "Gestión de casos judiciales, sentencias y sanciones." },
@@ -27,7 +29,7 @@ function InstitutionPanel({
   panel,
   notify,
 }: {
-  panel: Exclude<PanelId, "admin">;
+  panel: Exclude<LegacyInstitution, "admin">;
   notify: (type: Message["type"], text: string) => void;
 }) {
   if (panel === "ponal") return <PonalPanel notify={notify} />;
@@ -39,7 +41,7 @@ export default function InstitutionWorkspace({
   panel,
   access,
 }: {
-  panel: PanelId;
+  panel: LegacyInstitution;
   access: PanelAccess;
 }) {
   const [message, setMessage] = useState<Message | null>(null);
@@ -62,7 +64,10 @@ export default function InstitutionWorkspace({
   }
 
   const current = PAGE[panel];
-  const otherInstitutions = INSTITUTIONS.filter((institution) => institution.id !== panel && access[institution.id]);
+  const otherInstitutions = INSTITUTIONS.filter((institution) =>
+    institution.id !== panel &&
+    (institution.id === "judicial" ? access.fiscalia || access.judicatura : access[institution.id]),
+  );
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl space-y-6 px-4 pb-16 pt-6 sm:px-6 lg:px-8">

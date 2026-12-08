@@ -33,6 +33,7 @@ model Citizen {
   solicitudesLicencia LicenseApplication[]
   vehiculos       Vehicle[]
   casos           CourtCase[]
+  denuncias       JudicialComplaint[]
 }
 
 model Transaction {
@@ -110,6 +111,111 @@ model CourtCase {
   emisor      String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  audiencias  JudicialHearing[]
+}
+
+model JudicialComplaint {
+  id              String   @id @default(cuid())
+  reporterId      String
+  reporterName    String
+  citizenId       String?
+  citizen         Citizen? @relation(fields: [citizenId], references: [id], onDelete: SetNull)
+  subjectName     String
+  title           String
+  category        String
+  description     String
+  status          String   @default("RECIBIDA")
+  assignedTo      String?
+  investigation   JudicialInvestigation?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([reporterId, createdAt])
+}
+
+model JudicialInvestigation {
+  id           String             @id @default(cuid())
+  complaintId  String?            @unique
+  complaint    JudicialComplaint? @relation(fields: [complaintId], references: [id], onDelete: SetNull)
+  title        String
+  description  String
+  status       String             @default("ABIERTA")
+  investigator String?
+  createdBy    String
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model JudicialHearing {
+  id          String     @id @default(cuid())
+  caseId      String?
+  courtCase   CourtCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  title       String
+  scheduledAt DateTime
+  location    String
+  notes       String
+  status      String     @default("PROGRAMADA")
+  createdBy   String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([status, scheduledAt])
+}
+
+model InstitutionPersonnel {
+  id          String             @id @default(cuid())
+  branch      String
+  discordId   String
+  displayName String
+  rank        String
+  status      String             @default("ACTIVO")
+  actions     PersonnelAction[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([branch, discordId])
+}
+
+model PersonnelAction {
+  id            String               @id @default(cuid())
+  personnelId   String
+  personnel     InstitutionPersonnel @relation(fields: [personnelId], references: [id], onDelete: Cascade)
+  action        String
+  previousRank  String
+  newRank       String
+  reason        String
+  actor         String
+  actorId       String
+  createdAt     DateTime             @default(now())
+
+  @@index([personnelId, createdAt])
+}
+
+model PostulationSettings {
+  branch    String   @id
+  open      Boolean  @default(false)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model Postulation {
+  id            String   @id @default(cuid())
+  branch        String
+  applicantId   String
+  applicantName String
+  experience    String
+  motivation    String
+  status        String   @default("PENDIENTE")
+  decisionNote  String?
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([branch, status, createdAt])
 }
 
 model AuditLog {

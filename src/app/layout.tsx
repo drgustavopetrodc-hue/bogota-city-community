@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, JetBrains_Mono, Manrope } from "next/font/google";
 import type { ReactNode } from "react";
-import ButterflyBackground from "@/components/ButterflyBackground";
+import PortalBackground from "@/components/PortalBackground";
 import "./globals.css";
 
 const display = Fraunces({
@@ -37,7 +37,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <body className="min-h-screen bg-ink-950 font-sans text-slate-100 antialiased">
-        <ButterflyBackground />
+        <PortalBackground />
         <div className="relative z-10">{children}</div>
       </body>
     </html>

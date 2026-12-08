@@ -3,14 +3,23 @@ import { NextResponse } from "next/server";
 import { authOptions } from "./auth";
 import { prisma } from "./prisma";
 
-export type PanelId = "ponal" | "movilidad" | "corte" | "admin";
+export type PanelId =
+  | "ponal"
+  | "movilidad"
+  | "corte"
+  | "admin"
+  | "fiscalia"
+  | "fiscaliaMando"
+  | "judicatura"
+  | "judicaturaMando";
 export type PanelAccess = Record<PanelId, boolean>;
 
 /**
  * Los paneles se habilitan por rol del servidor de Discord.
  * Variables de entorno (cada una admite varios IDs separados por coma):
  *   DISCORD_GUILD_ID, DISCORD_ROLE_PONAL, DISCORD_ROLE_MOVILIDAD,
- *   DISCORD_ROLE_CORTE, DISCORD_ROLE_ADMIN, DISCORD_BOT_TOKEN
+ *   DISCORD_ROLE_CORTE, DISCORD_ROLE_FISCALIA, DISCORD_ROLE_FISCALIA_MANDO,
+ *   DISCORD_ROLE_JUDICATURA, DISCORD_ROLE_JUDICATURA_MANDO, DISCORD_ROLE_ADMIN
  * El rol de administrador da acceso a todos los paneles.
  */
 const ROLE_ENV: Record<PanelId, string> = {
@@ -18,9 +27,22 @@ const ROLE_ENV: Record<PanelId, string> = {
   movilidad: "DISCORD_ROLE_MOVILIDAD",
   corte: "DISCORD_ROLE_CORTE",
   admin: "DISCORD_ROLE_ADMIN",
+  fiscalia: "DISCORD_ROLE_FISCALIA",
+  fiscaliaMando: "DISCORD_ROLE_FISCALIA_MANDO",
+  judicatura: "DISCORD_ROLE_JUDICATURA",
+  judicaturaMando: "DISCORD_ROLE_JUDICATURA_MANDO",
 };
 
-const NO_ACCESS: PanelAccess = { ponal: false, movilidad: false, corte: false, admin: false };
+const NO_ACCESS: PanelAccess = {
+  ponal: false,
+  movilidad: false,
+  corte: false,
+  admin: false,
+  fiscalia: false,
+  fiscaliaMando: false,
+  judicatura: false,
+  judicaturaMando: false,
+};
 const cache = new Map<string, { at: number; roles: string[] }>();
 const TTL_MS = 60_000;
 
@@ -81,11 +103,19 @@ export async function getAccess(discordId: string | undefined): Promise<PanelAcc
   const roles = await fetchRoles(discordId);
   const has = (panel: PanelId) => envIds(ROLE_ENV[panel]).some((id) => roles.includes(id));
   const admin = has("admin");
+  const fiscaliaMando = admin || has("fiscaliaMando");
+  const judicaturaMando = admin || has("judicaturaMando");
+  const fiscalia = admin || has("fiscalia") || fiscaliaMando;
+  const judicatura = admin || has("judicatura") || judicaturaMando || has("corte");
   return {
     admin,
     ponal: admin || has("ponal"),
     movilidad: admin || has("movilidad"),
-    corte: admin || has("corte"),
+    corte: judicatura,
+    fiscalia,
+    fiscaliaMando,
+    judicatura,
+    judicaturaMando,
   };
 }
 

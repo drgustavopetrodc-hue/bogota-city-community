@@ -1,10 +1,14 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import InstitutionWorkspace from "@/components/InstitutionWorkspace";
-import { getAccess, type PanelId } from "@/lib/access";
+import { getAccess } from "@/lib/access";
 import { authOptions } from "@/lib/auth";
 
-export default async function ProtectedInstitutionPage({ panel }: { panel: PanelId }) {
+export default async function ProtectedInstitutionPage({
+  panel,
+}: {
+  panel: "ponal" | "movilidad" | "corte" | "admin";
+}) {
   const session = await getServerSession(authOptions);
   const discordId = session?.user?.discordId;
   if (!discordId) redirect("/");

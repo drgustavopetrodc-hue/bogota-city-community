@@ -72,6 +72,10 @@ DISCORD_ROLE_PONAL="id-del-rol"
 DISCORD_ROLE_MOVILIDAD="id-del-rol"
 DISCORD_ROLE_CORTE="id-del-rol"
 DISCORD_ROLE_ADMIN="id-del-rol"   # el admin entra a todos los paneles
+DISCORD_ROLE_FISCALIA="id-del-rol-fiscalia"
+DISCORD_ROLE_FISCALIA_MANDO="id-del-rol-alto-mando-fiscalia"
+DISCORD_ROLE_JUDICATURA="id-del-rol-judicatura"
+DISCORD_ROLE_JUDICATURA_MANDO="id-del-rol-alto-mando-judicatura"
 ```
 
 Después de actualizar el esquema de la base de datos, sincronízalo con:
@@ -79,6 +83,15 @@ Después de actualizar el esquema de la base de datos, sincronízalo con:
 ```bash
 npm run db:sync
 ```
+
+La página de Rama Judicial separa Fiscalía General y Judicatura. Los roles
+`DISCORD_ROLE_FISCALIA` y `DISCORD_ROLE_JUDICATURA` dan acceso a la operación
+diaria; `DISCORD_ROLE_FISCALIA_MANDO` y `DISCORD_ROLE_JUDICATURA_MANDO` habilitan
+la gestión interna de personal y postulaciones de su respectiva área. El antiguo
+`DISCORD_ROLE_CORTE` se conserva como acceso general a Judicatura. La gestión
+de personal es un registro interno y no modifica roles de Discord. Los
+ciudadanos autenticados pueden presentar denuncias y postularse mientras la
+convocatoria esté abierta.
 
 Las páginas independientes son `/instituciones/ponal`,
 `/instituciones/movilidad`, `/instituciones/rama-judicial` y

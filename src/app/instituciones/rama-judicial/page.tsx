@@ -1,7 +1,7 @@
-import ProtectedInstitutionPage from "@/components/ProtectedInstitutionPage";
+import ProtectedJudicialPage from "@/components/ProtectedJudicialPage";
 
 export const dynamic = "force-dynamic";
 
 export default function RamaJudicialPage() {
-  return <ProtectedInstitutionPage panel="corte" />;
+  return <ProtectedJudicialPage />;
 }

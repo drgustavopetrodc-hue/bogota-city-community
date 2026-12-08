@@ -6,15 +6,17 @@ import { PanelCard } from "../panels/shared";
 import { EmptyState, SectionHeading } from "../ui";
 import { ShieldIcon } from "../icons";
 
-const PANELS: { id: PanelId; label: string; description: string; href: string }[] = [
+const PANELS: { id: PanelId | "judicial"; label: string; description: string; href: string }[] = [
   { id: "ponal", label: "Policía Nacional", description: "Multas, capturas y antecedentes policiales.", href: "/instituciones/ponal" },
   { id: "movilidad", label: "Secretaría de Movilidad", description: "Solicitudes de licencia, vehículos y comparendos.", href: "/instituciones/movilidad" },
-  { id: "corte", label: "Rama Judicial", description: "Casos, sentencias y sanciones judiciales.", href: "/instituciones/rama-judicial" },
+  { id: "judicial", label: "Rama Judicial", description: "Fiscalía General y Judicatura.", href: "/instituciones/rama-judicial" },
   { id: "admin", label: "Administración", description: "Gestión de ciudadanos, saldos y registro de actividad.", href: "/instituciones/administracion" },
 ];
 
 export default function PanelsSection({ access }: { access: PanelAccess | null }) {
-  const available = PANELS.filter((panel) => access?.[panel.id]);
+  const available = PANELS.filter((panel) =>
+    panel.id === "judicial" ? access?.fiscalia || access?.judicatura : access?.[panel.id],
+  );
 
   if (available.length === 0) {
     return (
