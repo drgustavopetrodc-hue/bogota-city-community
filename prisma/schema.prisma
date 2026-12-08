@@ -201,6 +201,22 @@ model PostulationSettings {
   updatedAt DateTime @updatedAt
 }
 
+model PostulationQuestion {
+  id        String   @id @default(cuid())
+  branch    String
+  prompt    String
+  type      String
+  options   String   @default("[]")
+  rubric    String?
+  maxPoints Int      @default(1)
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([branch, active, order])
+}
+
 model Postulation {
   id            String   @id @default(cuid())
   branch        String
@@ -208,6 +224,10 @@ model Postulation {
   applicantName String
   experience    String
   motivation    String
+  answers       String   @default("[]")
+  evaluation    String   @default("[]")
+  score         Int      @default(0)
+  maxScore      Int      @default(0)
   status        String   @default("PENDIENTE")
   decisionNote  String?
   reviewedBy    String?

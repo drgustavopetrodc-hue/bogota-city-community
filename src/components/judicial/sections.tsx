@@ -16,6 +16,7 @@ import {
   useJudicialData,
   type Notice,
 } from "./common";
+import PostulationManagement from "./PostulationManagement";
 
 type Complaint = {
   id: string;
@@ -53,17 +54,6 @@ type Personnel = {
   status: string;
   actions: { id: string; action: string; previousRank: string; newRank: string; reason: string; createdAt: string }[];
 };
-type Application = {
-  id: string;
-  applicantId: string;
-  applicantName: string;
-  experience: string;
-  motivation: string;
-  status: string;
-  decisionNote: string | null;
-  createdAt: string;
-};
-
 const dateLabel = (iso: string) =>
   new Intl.DateTimeFormat("es-CO", {
     dateStyle: "medium",
@@ -335,12 +325,7 @@ export function HearingManager({ notify }: { notify: Notice }) {
 export function LeadershipManager({ branch, notify }: { branch: "FISCALIA" | "JUDICATURA"; notify: Notice }) {
   const path = `/api/judicial/personnel?branch=${branch}`;
   const people = useJudicialData<{ personnel: Personnel[] }>(path, { personnel: [] });
-  const applicationData = useJudicialData<{ open: boolean; applications: Application[] }>(
-    `/api/judicial/postulations?branch=${branch}`,
-    { open: false, applications: [] },
-  );
   const [form, setForm] = useState({ discordId: "", displayName: "", action: "ASCENSO", newRank: "", reason: "" });
-  const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const managePerson = async (event: FormEvent<HTMLFormElement>) => {
@@ -357,30 +342,6 @@ export function LeadershipManager({ branch, notify }: { branch: "FISCALIA" | "JU
       setBusy(false);
     }
   };
-  const togglePostulations = async () => {
-    try {
-      const result = await judicialRequest<{ open: boolean }>("/api/judicial/postulations", "PATCH", { branch, open: !applicationData.data.open });
-      applicationData.setData((current) => ({ ...current, open: result.open }));
-      notify("success", result.open ? "Postulaciones abiertas." : "Postulaciones cerradas.");
-    } catch (reason) {
-      notify("error", reason instanceof Error ? reason.message : "No se pudo actualizar la convocatoria.");
-    }
-  };
-  const decideApplication = async (application: Application, status: string) => {
-    const decisionNote = notes[application.id]?.trim() ?? "";
-    if (status === "RECHAZADA" && decisionNote.length < 3) {
-      notify("error", "Escribe el motivo del rechazo.");
-      return;
-    }
-    try {
-      await judicialRequest("/api/judicial/postulations", "PATCH", { branch, id: application.id, status, decisionNote });
-      notify("success", "Postulación revisada.");
-      await applicationData.reload();
-    } catch (reason) {
-      notify("error", reason instanceof Error ? reason.message : "No se pudo revisar la postulación.");
-    }
-  };
-
   return (
     <div className="space-y-5">
       <JudicialCard title="Gestión de personal" description="Registro institucional interno. No modifica roles de Discord.">
@@ -406,27 +367,7 @@ export function LeadershipManager({ branch, notify }: { branch: "FISCALIA" | "JU
         </div>
       </JudicialCard>
 
-      <JudicialCard title="Gestión de postulaciones" description="Abre o cierra la convocatoria y revisa solicitudes enviadas desde Ciudadanía.">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
-          <span className="font-semibold text-slate-800">Convocatoria: {applicationData.data.open ? "Abierta" : "Cerrada"}</span>
-          <JudicialButton onClick={() => void togglePostulations()}>{applicationData.data.open ? "Cerrar postulaciones" : "Abrir postulaciones"}</JudicialButton>
-        </div>
-        <JudicialFeedback error={applicationData.error} loading={applicationData.loading} empty={!applicationData.loading && !applicationData.error && !applicationData.data.applications.length} />
-        <div className="space-y-3">
-          {applicationData.data.applications.map((application) => (
-            <JudicialRecord key={application.id} title={application.applicantName} detail={`Discord: ${application.applicantId}\nExperiencia: ${application.experience}\nMotivación: ${application.motivation}\nEnviada: ${dateLabel(application.createdAt)}${application.decisionNote ? `\nNota: ${application.decisionNote}` : ""}`}>
-              <JudicialStatus>{application.status}</JudicialStatus>
-              {application.status === "PENDIENTE" && (
-                <div className="mt-3 grid w-full gap-3 md:grid-cols-[1fr_auto_auto]">
-                  <JudicialInput label="Nota de revisión" value={notes[application.id] ?? ""} onChange={(event) => setNotes({ ...notes, [application.id]: event.target.value })} />
-                  <JudicialButton onClick={() => void decideApplication(application, "ACEPTADA")}>Aceptar</JudicialButton>
-                  <JudicialButton variant="danger" onClick={() => void decideApplication(application, "RECHAZADA")}>Rechazar</JudicialButton>
-                </div>
-              )}
-            </JudicialRecord>
-          ))}
-        </div>
-      </JudicialCard>
+      <PostulationManagement branch={branch} notify={notify} />
     </div>
   );
 }

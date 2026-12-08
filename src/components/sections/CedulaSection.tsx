@@ -14,6 +14,7 @@ import { CheckIcon, DiscordIcon, DownloadIcon, IdIcon, RefreshIcon } from "../ic
 import { EmptyState, FormField, SectionHeading, SelectField } from "../ui";
 import AntecedentsSection from "./AntecedentsSection";
 import LicenseApplicationSection from "./LicenseApplicationSection";
+import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
 import SanctionsHistory from "./SanctionsHistory";
 
 const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((value) => ({
@@ -81,11 +82,14 @@ export default function CedulaSection(props: CiudadaniaProps) {
         />
       )}
       {subsection === "tramites" && (
-        <LicenseApplicationSection
-          citizenExists={Boolean(props.citizen)}
-          suspended={suspended}
-          notify={props.notify}
-        />
+        <div className="space-y-6">
+          <LicenseApplicationSection
+            citizenExists={Boolean(props.citizen)}
+            suspended={suspended}
+            notify={props.notify}
+          />
+          <CitizenJudicialForms />
+        </div>
       )}
     </div>
   );

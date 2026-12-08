@@ -63,7 +63,7 @@ velocidad: `speed`, tamaño: `scale`). Los colores del sitio están en `tailwind
 ## Páginas institucionales (Policía, Movilidad, Rama Judicial, Administración)
 
 El acceso se decide por los **roles del servidor de Discord**. Agrega estas variables
-(cada rol admite varios IDs separados por coma). El bot debe estar dentro del servidor:
+(para validar acceso se admiten varios IDs separados por coma). El bot debe estar dentro del servidor:
 
 ```env
 DISCORD_BOT_TOKEN="token-del-bot"
@@ -76,6 +76,8 @@ DISCORD_ROLE_FISCALIA="id-del-rol-fiscalia"
 DISCORD_ROLE_FISCALIA_MANDO="id-del-rol-alto-mando-fiscalia"
 DISCORD_ROLE_JUDICATURA="id-del-rol-judicatura"
 DISCORD_ROLE_JUDICATURA_MANDO="id-del-rol-alto-mando-judicatura"
+DISCORD_POSTULATIONS_CHANNEL_ID="1571736160982671480"
+GROQ_API_KEY="clave-de-groq"
 ```
 
 Después de actualizar el esquema de la base de datos, sincronízalo con:
@@ -89,9 +91,25 @@ La página de Rama Judicial separa Fiscalía General y Judicatura. Los roles
 diaria; `DISCORD_ROLE_FISCALIA_MANDO` y `DISCORD_ROLE_JUDICATURA_MANDO` habilitan
 la gestión interna de personal y postulaciones de su respectiva área. El antiguo
 `DISCORD_ROLE_CORTE` se conserva como acceso general a Judicatura. La gestión
-de personal es un registro interno y no modifica roles de Discord. Los
-ciudadanos autenticados pueden presentar denuncias y postularse mientras la
-convocatoria esté abierta.
+de personal es un registro interno. La aprobación de una postulación asigna
+automáticamente el rol configurado en `DISCORD_ROLE_FISCALIA` o
+`DISCORD_ROLE_JUDICATURA`; configura un único ID de rol por variable y asegúrate
+de que el rol del bot esté por encima de ese rol en Discord.
+
+Las denuncias ciudadanas están en **Ciudadanía → Trámites**. Los formularios de
+postulación no aparecen en la navegación del portal: cada notificación enviada
+al canal configurado usa el logo institucional y un botón directo al formulario.
+Los formularios son `/postulaciones/fiscalia` y `/postulaciones/judicatura`.
+Configura `NEXTAUTH_URL` con la URL pública del portal para que esos botones
+funcionen. El bot necesita permiso para enviar mensajes en el canal.
+
+Para editar preguntas, entra al panel Rama Judicial con el rol de alto mando,
+abre **Altos mandos · Fiscalía** o **Altos mandos · Judicatura** y usa
+**Gestión de postulaciones**. Cierra la convocatoria antes de crear, editar o
+eliminar preguntas. Las preguntas cerradas aceptan opciones con puntaje por
+línea (`opción | puntos`); las abiertas usan una pauta editable y requieren
+`GROQ_API_KEY` para que la IA sugiera puntaje y revisión. La IA no aprueba
+postulantes: los altos mandos deciden desde ese panel.
 
 Las páginas independientes son `/instituciones/ponal`,
 `/instituciones/movilidad`, `/instituciones/rama-judicial` y

@@ -4,7 +4,6 @@ import type { Citizen, SanctionEntry } from "@/lib/types";
 import { RecordsList, PanelCard } from "@/components/panels/shared";
 import { money } from "@/lib/format";
 import { formatDate } from "@/lib/panelApi";
-import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
 import SanctionsHistory from "./SanctionsHistory";
 
 export default function AntecedentsSection({
@@ -68,9 +67,6 @@ export default function AntecedentsSection({
           </ul>
         )}
       </PanelCard>
-      <div className="lg:col-span-2">
-        <CitizenJudicialForms />
-      </div>
     </div>
   );
 }
