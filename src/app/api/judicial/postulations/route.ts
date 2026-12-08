@@ -7,7 +7,7 @@ import {
   evaluateOpenAnswers,
   grantInstitutionRole,
   parseQuestionOptions,
-  sendPostulationToDiscord,
+  sendPostulationStatusToDiscord,
   type JudicialBranch,
   type OpenAnswer,
 } from "@/lib/judicial-postulations";
@@ -231,29 +231,6 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  try {
-    await sendPostulationToDiscord({
-      branch,
-      applicantId,
-      applicantName,
-      score,
-      maxScore,
-      answers: snapshots.map((answer) => ({
-        prompt: answer.prompt,
-        answer: answer.answer,
-        score: answer.score,
-        maxPoints: answer.maxPoints,
-        feedback: answer.feedback,
-      })),
-    });
-  } catch (error) {
-    try {
-      await prisma.postulation.deleteMany({ where: { id: application.id, status: "PENDIENTE" } });
-    } catch (cleanupError) {
-      console.error(`No se pudo retirar la postulación ${application.id} tras fallar su notificación:`, cleanupError);
-    }
-    return fail(error instanceof Error ? error.message : "No se pudo enviar la postulación al canal institucional.", 503);
-  }
   return NextResponse.json({ application, score, maxScore });
 }
 
@@ -266,6 +243,10 @@ export async function PATCH(request: Request) {
   if (!guard.ok) return guard.response;
 
   if (typeof body.open === "boolean") {
+    const previousSettings = await prisma.postulationSettings.findUnique({ where: { branch } });
+    if ((previousSettings?.open ?? false) === body.open) {
+      return NextResponse.json({ ok: true, open: body.open });
+    }
     if (body.open && await prisma.postulationQuestion.count({ where: { branch, active: true } }) === 0) {
       return fail("Configura al menos una pregunta activa antes de abrir la convocatoria.");
     }
@@ -274,6 +255,23 @@ export async function PATCH(request: Request) {
       create: { branch, open: body.open, updatedBy: guard.tag },
       update: { open: body.open, updatedBy: guard.tag },
     });
+    try {
+      await sendPostulationStatusToDiscord({ branch, open: body.open });
+    } catch (error) {
+      try {
+        if (previousSettings) {
+          await prisma.postulationSettings.update({
+            where: { branch },
+            data: { open: previousSettings.open, updatedBy: previousSettings.updatedBy },
+          });
+        } else {
+          await prisma.postulationSettings.deleteMany({ where: { branch } });
+        }
+      } catch (rollbackError) {
+        console.error(`No se pudo revertir el estado de convocatoria para ${branch}:`, rollbackError);
+      }
+      return fail(error instanceof Error ? error.message : "No se pudo publicar el aviso de convocatoria.", 503);
+    }
     await audit(guard, "POSTULACIONES_ESTADO", `${branch}: ${body.open ? "ABIERTAS" : "CERRADAS"}`);
     return NextResponse.json({ ok: true, open: body.open });
   }

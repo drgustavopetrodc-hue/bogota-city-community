@@ -97,11 +97,14 @@ automáticamente el rol configurado en `DISCORD_ROLE_FISCALIA` o
 de que el rol del bot esté por encima de ese rol en Discord.
 
 Las denuncias ciudadanas están en **Ciudadanía → Trámites**. Los formularios de
-postulación no aparecen en la navegación del portal: cada notificación enviada
-al canal configurado usa el logo institucional y un botón directo al formulario.
-Los formularios son `/postulaciones/fiscalia` y `/postulaciones/judicatura`.
-Configura `NEXTAUTH_URL` con la URL pública del portal para que esos botones
-funcionen. El bot necesita permiso para enviar mensajes en el canal.
+postulación no aparecen en la navegación del portal. Al abrir o cerrar una
+convocatoria se publica un mensaje Components V2 en el canal configurado, con
+el logo institucional y un botón al formulario. Los formularios son
+`/postulaciones/fiscalia` y `/postulaciones/judicatura`. Por ahora, al enviar
+una postulación, esta solo queda guardada para revisión en el panel de altos
+mandos; no se publica un mensaje individual en Discord. Configura
+`NEXTAUTH_URL` con la URL pública del portal para que los botones funcionen.
+El bot necesita permiso para enviar mensajes en el canal.
 
 Para editar preguntas, entra al panel Rama Judicial con el rol de alto mando,
 abre **Altos mandos · Fiscalía** o **Altos mandos · Judicatura** y usa

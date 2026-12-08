@@ -129,56 +129,42 @@ export async function evaluateOpenAnswers(answers: OpenAnswer[]): Promise<OpenAn
   throw new Error(lastError);
 }
 
-export async function sendPostulationToDiscord({
+export async function sendPostulationStatusToDiscord({
   branch,
-  applicantId,
-  applicantName,
-  score,
-  maxScore,
-  answers,
+  open,
 }: {
   branch: JudicialBranch;
-  applicantId: string;
-  applicantName: string;
-  score: number;
-  maxScore: number;
-  answers: Array<{ prompt: string; answer: string; score: number; maxPoints: number; feedback?: string }>;
+  open: boolean;
 }) {
   const token = process.env.TOKEN || process.env.DISCORD_BOT_TOKEN;
   const channelId = process.env.DISCORD_POSTULATIONS_CHANNEL_ID || "1571736160982671480";
   const siteUrl = process.env.NEXTAUTH_URL;
-  if (!token) throw new Error("No se puede notificar la postulación: configura TOKEN o DISCORD_BOT_TOKEN.");
-  if (!siteUrl) throw new Error("No se puede crear el botón de postulación: configura NEXTAUTH_URL.");
+  if (!token) throw new Error("No se puede publicar el aviso: configura TOKEN o DISCORD_BOT_TOKEN.");
+  if (!siteUrl) throw new Error("No se puede crear el botón del aviso: configura NEXTAUTH_URL.");
 
   const info = BRANCH_INFO[branch];
   const baseUrl = siteUrl.replace(/\/$/, "");
   const logoUrl = `${baseUrl}${info.logo}`;
   const formUrl = `${baseUrl}/postulaciones/${info.slug}`;
-  const text = [
-    `## Nueva postulación · ${info.name}`,
-    `**Postulante:** ${applicantName.replace(/[\r\n]/g, " ").slice(0, 100)}`,
-    `**Discord ID:** \`${applicantId}\``,
-    `**Puntaje sugerido:** ${score}/${maxScore}`,
-    ...answers.map((answer, index) => (
-      `**${index + 1}. ${answer.prompt.slice(0, 250)}**\n${answer.answer.slice(0, 1500)}`
-      + (answer.feedback ? `\n-# Evaluación IA (${answer.score}/${answer.maxPoints}): ${answer.feedback.slice(0, 300)}` : `\n-# Puntaje: ${answer.score}/${answer.maxPoints}`)
-    )),
-  ].join("\n\n");
-  const chunks: string[] = [];
-  for (let offset = 0; offset < text.length; offset += 3500) chunks.push(text.slice(offset, offset + 3500));
+  const statusText = open ? "abierta" : "cerrada";
   const container = {
     type: 17,
     accent_color: info.color,
     components: [
       { type: 12, items: [{ media: { url: logoUrl } }] },
       { type: 14, divider: true, spacing: 1 },
-      ...chunks.map((content) => ({ type: 10, content })),
+      {
+        type: 10,
+        content: `## Convocatoria ${statusText} · ${info.name}\n${open
+          ? `La convocatoria para postularse a **${info.name}** está abierta.`
+          : `La convocatoria para postularse a **${info.name}** se encuentra cerrada por el momento.`}`,
+      },
       {
         type: 1,
         components: [{
           type: 2,
           style: 5,
-          label: `Formulario · ${info.name}`,
+          label: `Ir al formulario · ${info.name}`,
           url: formUrl,
         }],
       },
@@ -198,8 +184,8 @@ export async function sendPostulationToDiscord({
     cache: "no-store",
   });
   if (!response.ok) {
-    console.error(`Discord postulation notification failed with HTTP ${response.status}.`);
-    throw new Error(`Discord no pudo publicar la postulación en el canal configurado (HTTP ${response.status}).`);
+    console.error(`Discord postulation status announcement failed with HTTP ${response.status}.`);
+    throw new Error(`Discord no pudo publicar el aviso de convocatoria en el canal configurado (HTTP ${response.status}).`);
   }
 }
 

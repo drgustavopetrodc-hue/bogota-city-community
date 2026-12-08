@@ -185,7 +185,7 @@ export default function PostulationManagement({
 
   return (
     <div className="space-y-5">
-      <JudicialCard title="Convocatoria institucional">
+      <JudicialCard title="Convocatoria institucional" description="Al abrir o cerrar se publica un aviso en Discord con el enlace al formulario.">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
           <div>
             <p className="font-semibold text-slate-800">Estado: {data.data.open ? "Abierta" : "Cerrada"}</p>
