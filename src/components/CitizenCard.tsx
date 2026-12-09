@@ -136,12 +136,12 @@ export default function CitizenCard({
 
       {/* Fecha y lugar de expedición */}
       <p className="absolute truncate uppercase text-black" style={valueStyle("39.0%", "73.9%", "46%")}>
-        {formatExpedition(data.expedicion)}
+        {formatExpedition(data.createdAt ?? data.expedicion)}
       </p>
 
       {/* Fecha de expiración */}
       <p className="absolute truncate uppercase text-black" style={valueStyle("39.0%", "86.1%", "34%")}>
-        {formatExpiry(data.expedicion)}
+        {formatExpiry(data.createdAt ?? data.expedicion, data.fechaExpiracion)}
       </p>
 
       {/* Foto pequeña: marca de seguridad desvanecida en gris */}

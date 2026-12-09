@@ -106,7 +106,8 @@ function syncPortalCitizen(guild, citizen, discordTag) {
   if (existing) {
     db.prepare(`UPDATE "Citizen" SET discordTag=?, robloxUsername=?, robloxAvatarUrl=?, nuip=?,
       nombres=?, apellidos=?, fechaNacimiento=?, lugarNacimiento=?, estatura=?, rh=?, sexo=?,
-      expedicion=?, efectivo=?, banco=?, updatedAt=? WHERE discordId=?`).run(...values);
+      expedicion=?, efectivo=?, banco=?, createdAt=?, updatedAt=? WHERE discordId=?`)
+      .run(...values.slice(0, 14), now, values[14], values[15]);
     return;
   }
 

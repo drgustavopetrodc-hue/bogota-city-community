@@ -109,7 +109,7 @@ export function useCitizen() {
       notify(
         "success",
         characterSlot === 2
-          ? "Personaje 2 creado con el código del bot. Cámbialo desde Discord con /personaje cambiar."
+          ? "Personaje 2 creado con el código del bot. Ya puedes activarlo desde la página o desde Discord."
           : "Cedula emitida y vinculada a tu cuenta de Discord.",
       );
     } catch (error) {
@@ -124,6 +124,31 @@ export function useCitizen() {
 
   const registerSecondCharacter = (event: FormEvent<HTMLFormElement>, code: string) =>
     createCharacter(event, 2, code);
+
+  const switchCharacter = async (characterSlot: 1 | 2) => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/citizen", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ characterSlot }),
+      });
+      const data = await readResponse(response);
+      if (!response.ok || !data.citizen) {
+        throw new Error(data.error ?? "No se pudo cambiar el personaje.");
+      }
+      setCitizen(data.citizen);
+      setActiveCharacter(data.activeCharacter === 2 ? 2 : 1);
+      setHasSecondCharacter(data.hasSecondCharacter === true);
+      notify("success", `Ahora está activo el Personaje ${characterSlot}.`);
+      return true;
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudo cambiar el personaje.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
 
   /** Devuelve true si la operación salió bien (para limpiar el formulario). */
   const operateBank = async (
@@ -141,7 +166,7 @@ export function useCitizen() {
       if (!response.ok || !data.citizen) {
         throw new Error(data.error ?? "No se pudo completar la operacion.");
       }
-      setCitizen(data.citizen);
+      await refreshCitizen();
       notify("success", "Operacion bancaria registrada correctamente.");
       return true;
     } catch (error) {
@@ -164,7 +189,7 @@ export function useCitizen() {
       if (!response.ok || !data.citizen) {
         throw new Error(data.error ?? "No se pudo pagar la multa.");
       }
-      setCitizen(data.citizen);
+      await refreshCitizen();
       notify("success", "Multa pagada. Tu saldo y expediente se actualizaron.");
       return true;
     } catch (error) {
@@ -190,6 +215,7 @@ export function useCitizen() {
     generateNuip,
     registerCitizen,
     registerSecondCharacter,
+    switchCharacter,
     operateBank,
     payFine,
   };

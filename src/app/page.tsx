@@ -63,6 +63,7 @@ function PortalContent() {
             citizen={portal.citizen}
             activeCharacter={portal.activeCharacter}
             hasSecondCharacter={portal.hasSecondCharacter}
+            switchCharacter={portal.switchCharacter}
             form={portal.form}
             loading={portal.loading}
             updateForm={portal.updateForm}

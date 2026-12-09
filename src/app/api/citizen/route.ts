@@ -30,6 +30,12 @@ class RegistrationError extends Error {
   }
 }
 
+class CharacterSwitchError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -305,6 +311,9 @@ export async function POST(request: Request) {
       const bank = account?.bank ?? (characterSlot === 1 ? 4_250_000 : 0);
       const nombres = input.nombres.toLocaleUpperCase("es-CO");
       const apellidos = input.apellidos.toLocaleUpperCase("es-CO");
+      const now = Date.now();
+      const expiry = new Date(now);
+      expiry.setUTCFullYear(expiry.getUTCFullYear() + 10);
       const citizen = await tx.citizen.create({
         data: {
           discordId: characterKey,
@@ -322,6 +331,7 @@ export async function POST(request: Request) {
           expedicion: input.expedicion.toLocaleUpperCase("es-CO"),
           efectivo: cash,
           banco: bank,
+          createdAt: new Date(now),
           transacciones: account
             ? undefined
             : characterSlot === 1
@@ -341,7 +351,6 @@ export async function POST(request: Request) {
         await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
           VALUES (${guildId}, ${characterKey}, ${cash}, ${bank})`);
       }
-      const now = Date.now();
       await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
         (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
          sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
@@ -349,7 +358,7 @@ export async function POST(request: Request) {
          ${input.lugarNacimiento.toLocaleUpperCase("es-CO")}, ${input.robloxUsername},
          ${avatar.userId}, ${input.sexo}, ${input.rh}, ${input.estatura.replace(",", ".")},
          ${nuip.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}, ${BigInt(now)},
-         ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},
+         ${BigInt(expiry.getTime())},
          ${input.expedicion.toLocaleUpperCase("es-CO")})`);
       return citizen;
     });
@@ -367,6 +376,73 @@ export async function POST(request: Request) {
     console.error("No se pudo registrar el ciudadano:", error);
     return NextResponse.json(
       { error: "No se pudo completar el registro. Intenta de nuevo." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const session = await getServerSession(authOptions);
+  const discordId = session?.user?.discordId;
+  if (!discordId) {
+    return NextResponse.json({ error: "Debes iniciar sesión con Discord." }, { status: 401 });
+  }
+
+  const body: unknown = await request.json().catch(() => null);
+  const characterSlot = isRecord(body) ? body.characterSlot : null;
+  if (characterSlot !== 1 && characterSlot !== 2) {
+    return NextResponse.json({ error: "Selecciona un personaje válido." }, { status: 400 });
+  }
+
+  const guildId = getSharedGuildId();
+  if (!guildId) {
+    return NextResponse.json(
+      { error: "Configura DISCORD_GUILD_ID para vincular los datos del bot." },
+      { status: 503 },
+    );
+  }
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const characterKey = characterSlot === 2 ? `${discordId}:2` : discordId;
+      const selected = await tx.$queryRaw<Array<{ user: string }>>`
+        SELECT user FROM cedulas
+        WHERE guild = ${guildId} AND user = ${characterKey} LIMIT 1
+      `;
+      if (!selected.length) {
+        throw new CharacterSwitchError(
+          `No tienes una cédula para el Personaje ${characterSlot}.`,
+          404,
+        );
+      }
+
+      await tx.$executeRaw`
+        INSERT INTO pj_activo (guild, user, slot)
+        VALUES (${guildId}, ${discordId}, ${characterSlot})
+        ON CONFLICT (guild, user) DO UPDATE SET slot = excluded.slot
+      `;
+      const citizen = await syncSharedCitizen(tx, guildId, discordId);
+      if (!citizen) {
+        throw new CharacterSwitchError("No se pudo cargar el personaje seleccionado.", 404);
+      }
+      const secondCharacters = await tx.$queryRaw<Array<{ user: string }>>`
+        SELECT user FROM cedulas
+        WHERE guild = ${guildId} AND user = ${`${discordId}:2`} LIMIT 1
+      `;
+      return { citizen, hasSecondCharacter: secondCharacters.length > 0 };
+    });
+
+    return NextResponse.json({
+      ...result,
+      activeCharacter: characterSlot,
+    });
+  } catch (error) {
+    if (error instanceof CharacterSwitchError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("No se pudo cambiar el personaje activo:", error);
+    return NextResponse.json(
+      { error: "No se pudo cambiar el personaje activo." },
       { status: 500 },
     );
   }

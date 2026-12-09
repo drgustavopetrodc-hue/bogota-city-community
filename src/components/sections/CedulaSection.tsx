@@ -31,6 +31,7 @@ type CiudadaniaProps = {
   citizen: Citizen | null;
   activeCharacter: 1 | 2;
   hasSecondCharacter: boolean;
+  switchCharacter: (slot: 1 | 2) => Promise<boolean>;
   form: CitizenForm;
   loading: boolean;
   updateForm: (field: keyof CitizenForm, value: string) => void;
@@ -103,6 +104,7 @@ function CedulaContent({
   citizen,
   activeCharacter,
   hasSecondCharacter,
+  switchCharacter,
   form,
   loading,
   updateForm,
@@ -182,17 +184,37 @@ function CedulaContent({
       ["Estatura", `${citizen.estatura} m`],
       ["Grupo sanguíneo", citizen.rh],
       ["Sexo", citizen.sexo === "F" ? "Femenino" : "Masculino"],
-      ["Expedición", formatExpedition(citizen.expedicion)],
-      ["Vence", formatExpiry(citizen.expedicion)],
+      ["Expedición", formatExpedition(citizen.createdAt)],
+      ["Vence", formatExpiry(citizen.createdAt, citizen.fechaExpiracion)],
     ];
 
     return (
       <div className="stagger space-y-6">
         <SectionHeading eyebrow="Registro civil" title="Cédula de ciudadanía" />
         <p className="rounded-xl border border-butter-300/20 bg-butter-300/5 px-4 py-3 text-sm text-butter-100">
-          Personaje activo en Discord: <strong>Personaje {activeCharacter}</strong>
-          {hasSecondCharacter && " · Los datos cambian al usar /personaje cambiar en el bot."}
+          Personaje activo: <strong>Personaje {activeCharacter}</strong>
         </p>
+        {hasSecondCharacter && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Cambiar personaje activo">
+            <span className="mr-2 text-sm text-slate-400">Cambiar personaje:</span>
+            {([1, 2] as const).map((slot) => (
+              <button
+                key={slot}
+                type="button"
+                aria-pressed={activeCharacter === slot}
+                disabled={loading || activeCharacter === slot}
+                onClick={() => void switchCharacter(slot)}
+                className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
+                  activeCharacter === slot
+                    ? "bg-butter-300 text-ink-950"
+                    : "bg-white/10 text-slate-200 hover:bg-white/15 disabled:opacity-50"
+                }`}
+              >
+                Personaje {slot}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="glass w-full space-y-5 p-4 sm:p-6">
@@ -377,7 +399,7 @@ function CedulaContent({
           <div className="glass-soft flex items-center justify-between gap-3 px-4 py-3">
             <p className="label !normal-case !tracking-normal">Expedición automática</p>
             <p className="font-mono text-xs font-bold text-butter-300">
-              {form.expedicion || "Calculando fecha…"}
+              {form.expedicion ? formatExpedition(form.expedicion) : "Calculando fecha…"}
             </p>
           </div>
 

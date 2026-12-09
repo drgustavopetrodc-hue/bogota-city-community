@@ -166,10 +166,11 @@ export async function syncSharedCitizen(
       estatura: string;
       nuip: string;
       expedida: number | bigint;
+      expira: number | bigint;
       ciudad_exp: string | null;
     }>
   >(Prisma.sql`SELECT nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
-    sexo, rh, estatura, nuip, expedida, ciudad_exp FROM cedulas
+    sexo, rh, estatura, nuip, expedida, expira, ciudad_exp FROM cedulas
     WHERE guild = ${guild} AND user = ${characterKey} LIMIT 1`);
   const botCedula = botCedulas[0] ?? null;
   const wallets = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
@@ -220,6 +221,7 @@ export async function syncSharedCitizen(
         rh: botCedula.rh,
         sexo: botCedula.sexo,
         expedicion: botCedula.ciudad_exp ?? "Bogotá D.C.",
+        createdAt: new Date(Number(botCedula.expedida)),
         updatedAt: new Date(),
       },
     });
@@ -242,20 +244,32 @@ export async function syncSharedCitizen(
 
   if (!botCedula) {
     const now = citizen.createdAt.getTime();
+    const expires = new Date(now);
+    expires.setUTCFullYear(expires.getUTCFullYear() + 10);
     await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
       (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
        sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
       VALUES (${guild}, ${characterKey}, ${citizen.nombres}, ${citizen.apellidos},
        ${citizen.fechaNacimiento}, ${citizen.lugarNacimiento}, ${citizen.robloxUsername},
        ${null}, ${citizen.sexo}, ${citizen.rh}, ${citizen.estatura},
-       ${formatNuip(citizen.nuip)}, ${BigInt(now)}, ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},
+       ${formatNuip(citizen.nuip)}, ${BigInt(now)}, ${BigInt(expires.getTime())},
        ${citizen.expedicion})`);
   }
 
   await syncPortalFines(tx, guild, citizen);
 
-  return tx.citizen.findUnique({
+  const syncedCitizen = await tx.citizen.findUnique({
     where: { id: citizen.id },
     include: citizenRelations,
   });
+  if (!syncedCitizen) return null;
+  const expirationTimestamp = botCedula?.expira ?? (() => {
+    const expires = new Date(syncedCitizen.createdAt);
+    expires.setUTCFullYear(expires.getUTCFullYear() + 10);
+    return expires.getTime();
+  })();
+  return {
+    ...syncedCitizen,
+    fechaExpiracion: new Date(Number(expirationTimestamp)).toISOString().slice(0, 10),
+  };
 }

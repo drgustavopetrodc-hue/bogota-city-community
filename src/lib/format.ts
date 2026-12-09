@@ -76,26 +76,61 @@ export function formatCardDate(value: string) {
   return `${match[3]} ${MONTHS[Number(match[2]) - 1] ?? match[2]} ${match[1]}`;
 }
 
-// Acepta "05-DIC-2026 BOGOTA D.C.", "5/12/2026" o "05 DIC 2026, BOGOTA D.C."
-export function formatExpedition(value: string) {
-  if (!value) return "—";
+function expeditionDateParts(value: string) {
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/);
+  if (iso) {
+    if (!value.includes("T")) {
+      return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) };
+    }
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: "America/Bogota",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date(value));
+    const part = (type: string) => parts.find((item) => item.type === type)?.value;
+    const year = part("year");
+    const month = part("month");
+    const day = part("day");
+    if (year && month && day) {
+      return { year: Number(year), month: Number(month), day: Number(day) };
+    }
+  }
+
   const numeric = value.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
   if (numeric) {
-    const month = MONTHS[Number(numeric[2]) - 1] ?? numeric[2];
-    return `${numeric[1].padStart(2, "0")} ${month} ${numeric[3]}, BOGOTA D.C.`;
+    return { day: Number(numeric[1]), month: Number(numeric[2]), year: Number(numeric[3]) };
   }
-  const text = value.match(/^(\d{1,2})[-\s/]+([A-Za-zÁ-ú]+)\.?[-\s/]+(\d{4})/);
+
+  const text = value.match(/^(\d{1,2})[-\s/]+([A-Za-zÁ-ú]+)\.?[-\s,\/]*(\d{4})/);
   if (text) {
-    return `${text[1].padStart(2, "0")} ${text[2].toUpperCase().slice(0, 3)} ${text[3]}, BOGOTA D.C.`;
+    const monthIndex = MONTHS.indexOf(text[2].toUpperCase().slice(0, 3));
+    if (monthIndex >= 0) {
+      return { day: Number(text[1]), month: monthIndex + 1, year: Number(text[3]) };
+    }
   }
-  return value.toUpperCase();
+  return null;
 }
 
-// Expiración = expedición + 15 años (para volver a lo anterior, reemplaza por "NO APLICA")
-export function formatExpiry(value: string) {
-  const match = formatExpedition(value).match(/^(\d{2}) ([A-Z]{3}) (\d{4})/);
-  if (!match) return "—";
-  return `${match[1]} ${match[2]} ${Number(match[3]) + 15}`;
+export function formatExpedition(value: string) {
+  if (!value) return "—";
+  const parts = expeditionDateParts(value);
+  if (!parts) return value.toUpperCase();
+  const month = MONTHS[parts.month - 1];
+  if (!month) return "—";
+  return `${parts.day} ${month}, BOGOTA D.C.`;
+}
+
+export function formatExpiry(value: string, expirationDate?: string) {
+  const parts = expirationDate
+    ? expeditionDateParts(expirationDate)
+    : expeditionDateParts(value);
+  if (!parts || !MONTHS[parts.month - 1]) return "—";
+  const expiry = expirationDate
+    ? new Date(Date.UTC(parts.year, parts.month - 1, parts.day))
+    : new Date(Date.UTC(parts.year + 10, parts.month - 1, parts.day));
+  const month = MONTHS[expiry.getUTCMonth()];
+  return `${expiry.getUTCDate()} ${month} ${expiry.getUTCFullYear()}`;
 }
 
 export function formatPlace(value: string) {

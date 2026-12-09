@@ -22,9 +22,11 @@ export type Citizen = {
   rh: string;
   sexo: string;
   expedicion: string;
+  fechaExpiracion?: string;
   efectivo: number;
   banco: number;
   multas: number;
+  createdAt: string;
   transacciones: Transaction[];
   // Los rellena el GET de /api/citizen con lo que generan los paneles
   registros?: PanelRecord[];
@@ -69,7 +71,8 @@ export type CitizenCardData = Pick<
   | "rh"
   | "sexo"
   | "expedicion"
->;
+  | "fechaExpiracion"
+> & { createdAt?: string };
 
 /* ---------- Paneles institucionales ---------- */
 
