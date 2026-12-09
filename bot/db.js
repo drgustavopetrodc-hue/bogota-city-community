@@ -46,7 +46,7 @@ const TIMES = ['last_work', 'last_daily', 'last_launder', 'last_casino'];
 const eco = {
   get(g, u) {
     const siteGuild = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
-    const citizen = siteGuild === g && !String(u).includes(':')
+    const citizen = siteGuild === g
       ? db.prepare('SELECT efectivo, banco FROM "Citizen" WHERE discordId=?').get(u)
       : null;
     db.prepare('INSERT OR IGNORE INTO eco(guild,user,cash,bank) VALUES(?,?,?,?)')
@@ -58,7 +58,7 @@ const eco = {
     this.get(g, u);
     db.prepare(`UPDATE eco SET ${field}=MAX(0,${field}+?) WHERE guild=? AND user=?`).run(Math.trunc(amt), g, u);
     const siteGuild = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
-    if (siteGuild === g && !String(u).includes(':') && (field === 'cash' || field === 'bank')) {
+    if (siteGuild === g && (field === 'cash' || field === 'bank')) {
       const account = this.get(g, u);
       const column = field === 'cash' ? 'efectivo' : 'banco';
       db.prepare(`UPDATE "Citizen" SET ${column}=?, updatedAt=? WHERE discordId=?`)
@@ -76,7 +76,7 @@ const insertId = (r) => Number(r.lastInsertRowid);
 
 function syncPortalCitizen(guild, citizen, discordTag) {
   const siteGuild = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
-  if (guild !== siteGuild || String(citizen.user).includes(':')) return;
+  if (guild !== siteGuild) return;
 
   const account = eco.get(guild, citizen.user);
   const existing = db.prepare('SELECT id, robloxAvatarUrl FROM "Citizen" WHERE discordId=?').get(citizen.user);
@@ -124,7 +124,7 @@ function syncPortalCitizen(guild, citizen, discordTag) {
 
 function syncPortalFine(guild, fine, estado = fine.paid ? 'PAGADO' : 'ACTIVO') {
   const siteGuild = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
-  if (guild !== siteGuild || Number(fine.pj || 1) !== 1) return;
+  if (guild !== siteGuild) return;
 
   const hasCitizenTable = db.prepare(
     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Citizen'",
@@ -134,7 +134,9 @@ function syncPortalFine(guild, fine, estado = fine.paid ? 'PAGADO' : 'ACTIVO') {
   ).get();
   if (!hasCitizenTable || !hasRegistroTable) return;
 
-  const citizen = db.prepare('SELECT id FROM "Citizen" WHERE discordId=?').get(fine.user);
+  const slot = Number(fine.pj || 1) === 2 ? 2 : 1;
+  const characterKey = slot === 2 ? `${fine.user}:2` : fine.user;
+  const citizen = db.prepare('SELECT id FROM "Citizen" WHERE discordId=?').get(characterKey);
   if (!citizen) return;
 
   const id = `botfine:${fine.id}`;

@@ -61,11 +61,14 @@ function PortalContent() {
           <CedulaSection
             session={portal.session}
             citizen={portal.citizen}
+            activeCharacter={portal.activeCharacter}
+            hasSecondCharacter={portal.hasSecondCharacter}
             form={portal.form}
             loading={portal.loading}
             updateForm={portal.updateForm}
             generateNuip={portal.generateNuip}
             registerCitizen={portal.registerCitizen}
+            registerSecondCharacter={portal.registerSecondCharacter}
             payFine={portal.payFine}
             sanciones={portal.sanciones}
             notify={portal.notify}

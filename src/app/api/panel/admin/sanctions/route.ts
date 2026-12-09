@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { audit, fail, isObject, requirePanel, str } from "@/lib/access";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getSharedGuildId } from "@/lib/shared-citizen";
+import { sendDiscordDm } from "@/lib/discord-dm";
+import { botCharacterIdentity, getSharedGuildId } from "@/lib/shared-citizen";
 
 const LEVEL_DURATIONS = [
   10 * 60_000,
@@ -35,21 +36,22 @@ export async function POST(request: Request) {
     select: { id: true, discordId: true, nombres: true, apellidos: true },
   });
   if (!citizen) return fail("No existe un ciudadano con ese NUIP.", 404);
-  if (citizen.discordId === guard.discordId) {
+  const targetId = botCharacterIdentity(citizen.discordId).user;
+  if (targetId === guard.discordId) {
     return fail("No puedes sancionarte a ti mismo.", 400);
   }
 
   try {
     const previousCounts = await prisma.$queryRaw<Array<{ count: number | bigint }>>`
       SELECT COUNT(*) AS count FROM sanciones
-      WHERE guild = ${guild} AND user = ${citizen.discordId}
+      WHERE guild = ${guild} AND user = ${targetId}
         AND COALESCE(revocada, 0) = 0
     `;
     const level = Math.min(Number(previousCounts[0]?.count ?? 0) + 1, LEVEL_DURATIONS.length);
     const duration = LEVEL_DURATIONS[level - 1];
     const date = Date.now();
     const expiresAt = date + duration;
-    const memberUrl = `https://discord.com/api/v10/guilds/${guild}/members/${citizen.discordId}`;
+    const memberUrl = `https://discord.com/api/v10/guilds/${guild}/members/${targetId}`;
     const headers = {
       Authorization: `Bot ${token}`,
       "Content-Type": "application/json",
@@ -89,7 +91,7 @@ export async function POST(request: Request) {
       id = await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`
           INSERT INTO sanciones (guild, user, mod, reason, nivel, duracion, date)
-          VALUES (${guild}, ${citizen.discordId}, ${guard.discordId}, ${reason}, ${level}, ${duration}, ${date})
+          VALUES (${guild}, ${targetId}, ${guard.discordId}, ${reason}, ${level}, ${duration}, ${date})
         `;
         const rows = await tx.$queryRaw<Array<{ id: number | bigint }>>`
           SELECT last_insert_rowid() AS id
@@ -113,7 +115,12 @@ export async function POST(request: Request) {
       "SANCION",
       `NUIP ${nuip}: nivel ${level}, ${duration} ms — ${reason}`,
     );
-    return NextResponse.json({ ok: true, id, level, duration, expiresAt });
+    const notification = await sendDiscordDm(
+      token,
+      targetId,
+      `Se aplicó una sanción de nivel ${level} a tu cuenta en Bogotá City Community.\nMotivo: ${reason}\nVigencia hasta: <t:${Math.floor(expiresAt / 1000)}:F>.`,
+    );
+    return NextResponse.json({ ok: true, id, level, duration, expiresAt, notification });
   } catch (error) {
     console.error("No se pudo aplicar la sanción administrativa:", error);
     return NextResponse.json({ error: "No se pudo aplicar la sanción." }, { status: 500 });

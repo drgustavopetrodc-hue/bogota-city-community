@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { botCharacterIdentity } from "@/lib/shared-citizen";
 import type { SanctionEntry } from "@/lib/types";
 
 type SanctionRow = {
@@ -12,10 +13,11 @@ type SanctionRow = {
 };
 
 export async function listSanctions(guild: string, discordId: string): Promise<SanctionEntry[]> {
+  const user = botCharacterIdentity(discordId).user;
   const rows = await prisma.$queryRaw<SanctionRow[]>`
     SELECT id, reason, nivel, duracion, revocada, mod, date
     FROM sanciones
-    WHERE guild = ${guild} AND user = ${discordId}
+    WHERE guild = ${guild} AND user = ${user}
     ORDER BY id DESC
     LIMIT 50
   `;

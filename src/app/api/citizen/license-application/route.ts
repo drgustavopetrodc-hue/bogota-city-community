@@ -4,6 +4,7 @@ import { hasActiveSanction } from "@/lib/access";
 import { authOptions } from "@/lib/auth";
 import { gradeAnswers, getPublicQuestions, PASSING_SCORE } from "@/lib/driving-quiz";
 import { prisma } from "@/lib/prisma";
+import { botCharacterIdentity, getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +14,14 @@ async function getCitizenId() {
   const session = await getServerSession(authOptions);
   const discordId = session?.user?.discordId;
   if (!discordId) return { error: "Inicia sesión con Discord.", status: 401 as const };
-  const citizen = await prisma.citizen.findUnique({
-    where: { discordId },
-    select: { id: true },
-  });
+  const guild = await getSharedGuildId();
+  if (!guild) return { error: "La economía compartida no está configurada.", status: 503 as const };
+  const citizen = await prisma.$transaction((tx) => syncSharedCitizen(tx, guild, discordId));
   if (!citizen) return { error: "Debes tener una cédula para solicitar la licencia.", status: 404 as const };
-  return { citizenId: citizen.id, discordId };
+  return {
+    citizenId: citizen.id,
+    discordId: botCharacterIdentity(citizen.discordId).user,
+  };
 }
 
 export async function GET() {

@@ -530,11 +530,22 @@ function HumanResourcesArea({ notify }: { notify: Notify }) {
     if (!target?.member) return;
     setBusy(true);
     try {
-      await panelFetch("/api/panel/admin/hr", {
+      const result = await panelFetch<{
+        notification?: { sent: boolean; reason?: string };
+      }>("/api/panel/admin/hr", {
         method: "POST",
         body: { targetId: target.member.id, action, previousRoleId, newRoleId, reason },
       });
-      notify("success", action === "ADVERTENCIA" ? "Advertencia guardada en el historial del bot." : "Acción aplicada y registrada.");
+      if (action === "ADVERTENCIA") {
+        notify(
+          result.notification?.sent ? "success" : "error",
+          result.notification?.sent
+            ? "Advertencia guardada y notificada por mensaje directo."
+            : `Advertencia guardada, pero no se pudo enviar el DM: ${result.notification?.reason ?? "Discord no confirmó la entrega."}`,
+        );
+      } else {
+        notify("success", "Acción aplicada y registrada.");
+      }
       setReason("");
       await lookup();
       await loadRoles();
@@ -640,21 +651,31 @@ function HumanResourcesArea({ notify }: { notify: Notify }) {
 
 function ModerationArea({ notify }: { notify: Notify }) {
   const { profile, load, refresh } = useProfile(notify);
-  const { busy, run } = useRunner(notify);
+  const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
 
   const applySanction = async () => {
     if (!profile || reason.trim().length < 3) return;
-    const ok = await run(
-      () => panelFetch("/api/panel/admin/sanctions", {
+    setBusy(true);
+    try {
+      const result = await panelFetch<{
+        notification?: { sent: boolean; reason?: string };
+      }>("/api/panel/admin/sanctions", {
         method: "POST",
         body: { nuip: profile.nuip, reason: reason.trim() },
-      }),
-      "Sanción aplicada y suspensión del portal activada.",
-    );
-    if (ok) {
+      });
+      notify(
+        result.notification?.sent ? "success" : "error",
+        result.notification?.sent
+          ? "Sanción aplicada y notificada por mensaje directo."
+          : `Sanción aplicada, pero no se pudo enviar el DM: ${result.notification?.reason ?? "Discord no confirmó la entrega."}`,
+      );
       setReason("");
       await refresh();
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudo aplicar la sanción.");
+    } finally {
+      setBusy(false);
     }
   };
 

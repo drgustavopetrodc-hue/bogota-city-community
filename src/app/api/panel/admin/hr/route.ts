@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { audit, fail, invalidateAccessCache, isObject, requirePanel, str } from "@/lib/access";
+import { sendDiscordDm } from "@/lib/discord-dm";
 import { prisma } from "@/lib/prisma";
 import { getSharedGuildId } from "@/lib/shared-citizen";
 
@@ -156,7 +157,12 @@ export async function POST(request: Request) {
         },
       });
       await audit(guard, "RRHH_ADVERTENCIA", `${memberName} (${targetId}): ${reason}`);
-      return NextResponse.json({ ok: true, warning });
+      const notification = await sendDiscordDm(
+        config.token,
+        targetId,
+        `Recibiste una advertencia de Recursos Humanos en Bogotá City Community.\nMotivo: ${reason}\nRegistrada por: ${guard.tag}.`,
+      );
+      return NextResponse.json({ ok: true, warning, notification });
     }
 
     if (!member.roles.includes(previousRoleId)) {

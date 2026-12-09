@@ -46,7 +46,13 @@ export type CitizenForm = {
   expedicion: string;
 };
 
-export type ApiResponse = { citizen?: Citizen; sanciones?: SanctionEntry[]; error?: string };
+export type ApiResponse = {
+  citizen?: Citizen;
+  sanciones?: SanctionEntry[];
+  activeCharacter?: 1 | 2;
+  hasSecondCharacter?: boolean;
+  error?: string;
+};
 
 export type BankAction = "transferir" | "retirar" | "consignar";
 

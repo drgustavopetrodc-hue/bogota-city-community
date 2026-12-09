@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { hasActiveSanction } from "@/lib/access";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
+import { botCharacterIdentity, getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
 
 const FINE_TYPES = ["MULTA", "COMPARENDO", "SANCION"];
 
@@ -54,9 +54,9 @@ export async function POST(request: Request) {
 
   try {
     const citizen = await prisma.$transaction(async (tx) => {
-      await syncSharedCitizen(tx, guild, discordId);
-      const owner = await tx.citizen.findUnique({ where: { discordId } });
+      const owner = await syncSharedCitizen(tx, guild, discordId);
       if (!owner) throw new PaymentError("Debes tener una cédula para pagar multas.", 404);
+      const character = botCharacterIdentity(owner.discordId);
 
       const record = await tx.registro.findUnique({ where: { id: recordId } });
       if (!record || record.citizenId !== owner.id || !FINE_TYPES.includes(record.tipo)) {
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       }
 
       const accounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>`
-        SELECT cash, bank FROM eco WHERE guild = ${guild} AND user = ${discordId} LIMIT 1
+        SELECT cash, bank FROM eco WHERE guild = ${guild} AND user = ${owner.discordId} LIMIT 1
       `;
       const account = accounts[0];
       if (!account) throw new PaymentError("No se encontró tu cuenta compartida.", 409);
@@ -89,9 +89,9 @@ export async function POST(request: Request) {
           where: {
             id: Number(botFine[1]),
             guild,
-            user: discordId,
+            user: character.user,
             paid: 0,
-            pj: 1,
+            pj: character.pj,
           },
           data: { paid: 1 },
         });
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
       const debit = await tx.$executeRaw`
         UPDATE eco
         SET cash = cash - ${cashPayment}, bank = bank - ${bankPayment}
-        WHERE guild = ${guild} AND user = ${discordId}
+        WHERE guild = ${guild} AND user = ${owner.discordId}
           AND cash >= ${cashPayment} AND bank >= ${bankPayment}
       `;
       if (debit !== 1) {

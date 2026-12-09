@@ -119,7 +119,7 @@ async function finalizar(i, b) {
     transactionStarted = true;
     db.prepare('INSERT INTO cedulas(guild,user,nombres,apellidos,nacimiento,lugar_nac,roblox_user,roblox_id,sexo,rh,estatura,nuip,expedida,expira,ciudad_exp) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(c.guild, c.user, c.nombres, c.apellidos, c.nacimiento, c.lugar_nac, c.roblox_user, c.roblox_id, c.sexo, c.rh, c.estatura, c.nuip, c.expedida, c.expira, c.ciudad_exp);
-    if (slot === 1) syncPortalCitizen(g, c, i.user.tag);
+    syncPortalCitizen(g, c, i.user.tag);
     db.exec('COMMIT');
     transactionStarted = false;
   } catch (e) {

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { audit, fail, getAccess, hasActiveSanction, isObject, requirePanel, str } from "@/lib/access";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
 
 export const dynamic = "force-dynamic";
 const STATUSES = ["RECIBIDA", "EN_REVISION", "INVESTIGACION", "ARCHIVADA"];
@@ -42,7 +43,13 @@ export async function POST(request: Request) {
     return fail("Selecciona una categoría válida.");
   }
 
-  const citizen = await prisma.citizen.findUnique({ where: { discordId: reporterId }, select: { id: true } });
+  const guild = getSharedGuildId();
+  const citizen = guild
+    ? await prisma.$transaction((tx) => syncSharedCitizen(tx, guild, reporterId))
+    : await prisma.citizen.findUnique({
+        where: { discordId: reporterId },
+        select: { id: true },
+      });
   const complaint = await prisma.judicialComplaint.create({
     data: {
       reporterId,

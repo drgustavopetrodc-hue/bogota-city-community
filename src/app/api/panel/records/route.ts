@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { audit, fail, isObject, requirePanel, str, type PanelId } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { botFineRecordId, getSharedGuildId } from "@/lib/shared-citizen";
+import { botCharacterIdentity, botFineRecordId, getSharedGuildId } from "@/lib/shared-citizen";
 
 const TIPOS: Record<string, { panel: PanelId; entidad: string; fine: boolean }> = {
   MULTA: { panel: "ponal", entidad: "PONAL", fine: true },
@@ -46,17 +46,18 @@ export async function POST(request: Request) {
   await prisma.$transaction(async (tx) => {
     let recordId: string | undefined;
     if (guild) {
+      const character = botCharacterIdentity(citizen.discordId);
       const date = Date.now();
       const fine = await tx.botFine.create({
         data: {
           guild,
-          user: citizen.discordId,
+          user: character.user,
           mod: guard.discordId,
           amount: monto,
           reason: tipo === "MULTA" ? descripcion : `[${tipo}] ${descripcion}`,
           paid: 0,
           date: 0,
-          pj: 1,
+          pj: character.pj,
         },
       });
       recordId = botFineRecordId(fine.id);

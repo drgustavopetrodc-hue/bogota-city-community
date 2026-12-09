@@ -13,6 +13,14 @@ export function botFineRecordId(id: number) {
   return `botfine:${id}`;
 }
 
+export function botCharacterIdentity(characterKey: string) {
+  const secondCharacter = characterKey.endsWith(":2");
+  return {
+    user: secondCharacter ? characterKey.slice(0, -2) : characterKey,
+    pj: secondCharacter ? 2 : 1,
+  };
+}
+
 type BotFineRow = {
   id: number | bigint;
   mod: string;
@@ -27,6 +35,7 @@ export async function syncPortalFines(
   guild: string,
   citizen: { id: string; discordId: string },
 ) {
+  const identity = botCharacterIdentity(citizen.discordId);
   const legacyRecords = await tx.registro.findMany({
     where: {
       citizenId: citizen.id,
@@ -42,13 +51,13 @@ export async function syncPortalFines(
     const fine = await tx.botFine.create({
       data: {
         guild,
-        user: citizen.discordId,
+        user: identity.user,
         mod: record.emisor,
         amount: record.monto,
         reason: record.tipo === "MULTA" ? record.descripcion : `[${record.tipo}] ${record.descripcion}`,
         paid: record.estado === "PAGADO" ? 1 : 0,
         date: 0,
-        pj: 1,
+        pj: identity.pj,
       },
     });
     await tx.$executeRaw(Prisma.sql`UPDATE fines
@@ -61,8 +70,8 @@ export async function syncPortalFines(
   }
 
   const fines = await tx.$queryRaw<BotFineRow[]>(Prisma.sql`SELECT id, mod, amount, reason, paid, date
-    FROM fines WHERE guild = ${guild} AND user = ${citizen.discordId}
-      AND COALESCE(pj, 1) = 1`);
+    FROM fines WHERE guild = ${guild} AND user = ${identity.user}
+      AND COALESCE(pj, 1) = ${identity.pj}`);
 
   for (const fine of fines) {
     const id = botFineRecordId(Number(fine.id));
@@ -130,7 +139,20 @@ export async function syncSharedCitizen(
   guild: string,
   discordId: string,
 ) {
-  let citizen = await tx.citizen.findUnique({ where: { discordId } });
+  let characterKey = discordId;
+  if (!discordId.endsWith(":2")) {
+    const active = await tx.$queryRaw<Array<{ slot: number }>>`
+      SELECT slot FROM pj_activo WHERE guild = ${guild} AND user = ${discordId} LIMIT 1
+    `;
+    if (active[0]?.slot === 2) {
+      const secondCharacter = await tx.$queryRaw<Array<{ user: string }>>`
+        SELECT user FROM cedulas WHERE guild = ${guild} AND user = ${`${discordId}:2`} LIMIT 1
+      `;
+      if (secondCharacter.length) characterKey = `${discordId}:2`;
+    }
+  }
+  const identity = botCharacterIdentity(characterKey);
+  let citizen = await tx.citizen.findUnique({ where: { discordId: characterKey } });
   const botCedulas = await tx.$queryRaw<
     Array<{
       nombres: string;
@@ -148,10 +170,10 @@ export async function syncSharedCitizen(
     }>
   >(Prisma.sql`SELECT nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
     sexo, rh, estatura, nuip, expedida, ciudad_exp FROM cedulas
-    WHERE guild = ${guild} AND user = ${discordId} LIMIT 1`);
+    WHERE guild = ${guild} AND user = ${characterKey} LIMIT 1`);
   const botCedula = botCedulas[0] ?? null;
   const wallets = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
-    Prisma.sql`SELECT cash, bank FROM eco WHERE guild = ${guild} AND user = ${discordId} LIMIT 1`,
+    Prisma.sql`SELECT cash, bank FROM eco WHERE guild = ${guild} AND user = ${characterKey} LIMIT 1`,
   );
   let wallet = wallets[0] ?? null;
 
@@ -160,7 +182,7 @@ export async function syncSharedCitizen(
   if (!citizen && botCedula) {
     citizen = await tx.citizen.create({
       data: {
-        discordId,
+        discordId: characterKey,
         discordTag: "Ciudadano",
         robloxUsername: botCedula.roblox_user,
         robloxAvatarUrl: avatarUrl(botCedula.roblox_id),
@@ -205,7 +227,7 @@ export async function syncSharedCitizen(
 
   if (!wallet) {
     await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
-      VALUES (${guild}, ${discordId}, ${citizen.efectivo}, ${citizen.banco})
+      VALUES (${guild}, ${characterKey}, ${citizen.efectivo}, ${citizen.banco})
       ON CONFLICT(guild, user) DO NOTHING`);
   } else if (wallet.cash !== citizen.efectivo || wallet.bank !== citizen.banco) {
     citizen = await tx.citizen.update({
@@ -223,7 +245,7 @@ export async function syncSharedCitizen(
     await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
       (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
        sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
-      VALUES (${guild}, ${discordId}, ${citizen.nombres}, ${citizen.apellidos},
+      VALUES (${guild}, ${characterKey}, ${citizen.nombres}, ${citizen.apellidos},
        ${citizen.fechaNacimiento}, ${citizen.lugarNacimiento}, ${citizen.robloxUsername},
        ${null}, ${citizen.sexo}, ${citizen.rh}, ${citizen.estatura},
        ${formatNuip(citizen.nuip)}, ${BigInt(now)}, ${BigInt(now + 10 * 365 * 24 * 60 * 60 * 1000)},

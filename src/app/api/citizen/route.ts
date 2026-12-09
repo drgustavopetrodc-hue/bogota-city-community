@@ -24,6 +24,12 @@ type CitizenInput = {
   expedicion: string;
 };
 
+class RegistrationError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -81,6 +87,12 @@ function validateInput(input: CitizenInput): string | null {
     return "Ingresa un lugar y fecha de expedicion validos.";
   }
   return null;
+}
+
+function normalizePj2Code(value: string) {
+  const normalized = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const match = /^PJ2([A-Z0-9]{4})([A-Z0-9]{4})$/.exec(normalized);
+  return match ? `PJ2-${match[1]}-${match[2]}` : "";
 }
 
 type RobloxAvatar = { userId: string | null; url: string };
@@ -147,6 +159,11 @@ export async function GET() {
     let citizen = await prisma.$transaction((tx) =>
       syncSharedCitizen(tx, guildId, discordId),
     );
+    const activeCharacter = citizen?.discordId.endsWith(":2") ? 2 : 1;
+    const secondCharacters = await prisma.$queryRaw<Array<{ exists: number }>>`
+      SELECT 1 AS exists FROM cedulas
+      WHERE guild = ${guildId} AND user = ${`${discordId}:2`} LIMIT 1
+    `;
     if (citizen?.robloxAvatarUrl === placeholderAvatar) {
       const avatar = await fetchRobloxAvatar(citizen.robloxUsername);
       if (avatar.userId && avatar.url !== placeholderAvatar) {
@@ -157,14 +174,19 @@ export async function GET() {
           }),
           prisma.$executeRaw(Prisma.sql`UPDATE cedulas
             SET roblox_id = ${avatar.userId}
-            WHERE guild = ${guildId} AND user = ${discordId}
+            WHERE guild = ${guildId} AND user = ${citizen.discordId}
               AND (roblox_id IS NULL OR roblox_id = '')`),
         ]);
         citizen = { ...citizen, robloxAvatarUrl: avatar.url };
       }
     }
     const sanciones = await listSanctions(guildId, discordId);
-    return NextResponse.json({ citizen, sanciones });
+    return NextResponse.json({
+      citizen,
+      sanciones,
+      activeCharacter,
+      hasSecondCharacter: secondCharacters.length > 0,
+    });
   } catch (error) {
     console.error("No se pudo consultar el ciudadano:", error);
     return NextResponse.json(
@@ -190,14 +212,24 @@ export async function POST(request: Request) {
     );
   }
 
-  let input: CitizenInput | null;
+  let body: unknown;
   try {
-    input = readInput(await request.json());
+    body = await request.json();
   } catch {
     return NextResponse.json({ error: "El formulario no es valido." }, { status: 400 });
   }
+  const input = readInput(body);
   if (!input) {
     return NextResponse.json({ error: "Completa todos los campos." }, { status: 400 });
+  }
+  const bodyRecord = isRecord(body) ? body : {};
+  const characterSlot = bodyRecord.characterSlot === undefined ? 1 : bodyRecord.characterSlot;
+  if (characterSlot !== 1 && characterSlot !== 2) {
+    return NextResponse.json({ error: "El personaje seleccionado no es válido." }, { status: 400 });
+  }
+  const code = typeof bodyRecord.code === "string" ? normalizePj2Code(bodyRecord.code) : "";
+  if (characterSlot === 2 && !code) {
+    return NextResponse.json({ error: "Ingresa un código PJ2 válido generado por el bot." }, { status: 400 });
   }
 
   const validationError = validateInput(input);
@@ -216,29 +248,66 @@ export async function POST(request: Request) {
   }
 
   try {
-    const alreadyLinked = await prisma.$transaction((tx) =>
-      syncSharedCitizen(tx, guildId, discordId),
-    );
-    if (alreadyLinked) {
-      return NextResponse.json(
-        { error: "Ya tienes una cedula vinculada al bot. Recarga tus datos." },
-        { status: 409 },
-      );
-    }
-
     const citizen = await prisma.$transaction(async (tx) => {
-      const accounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
-        Prisma.sql`SELECT cash, bank FROM eco
-          WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1`,
-      );
+      const characterKey = characterSlot === 2 ? `${discordId}:2` : discordId;
+      if (characterSlot === 1) {
+        const alreadyLinked = await syncSharedCitizen(tx, guildId, discordId);
+        if (alreadyLinked) {
+          throw new RegistrationError("Ya tienes una cédula vinculada al bot. Recarga tus datos.", 409);
+        }
+      } else {
+        const primary = await tx.$queryRaw<Array<{ exists: number }>>`
+          SELECT 1 AS exists FROM cedulas
+          WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1
+        `;
+        if (!primary.length) {
+          throw new RegistrationError("Primero debes tener la cédula de tu Personaje 1.", 409);
+        }
+        const secondary = await tx.$queryRaw<Array<{ exists: number }>>`
+          SELECT 1 AS exists FROM cedulas
+          WHERE guild = ${guildId} AND user = ${characterKey} LIMIT 1
+        `;
+        if (secondary.length) {
+          throw new RegistrationError("Ya existe la cédula de tu Personaje 2.", 409);
+        }
+
+        const codes = await tx.$queryRaw<Array<{ para: string | null; expira: number | bigint; usado_por: string | null }>>`
+          SELECT para, expira, usado_por FROM pj2_codigos
+          WHERE codigo = ${code} AND guild = ${guildId} LIMIT 1
+        `;
+        const pj2Code = codes[0];
+        if (!pj2Code) throw new RegistrationError("Ese código no existe.", 400);
+        if (pj2Code.usado_por) throw new RegistrationError("Ese código ya fue usado.", 409);
+        if (Number(pj2Code.expira) < Date.now()) {
+          throw new RegistrationError("Ese código ya venció. Pídele uno nuevo a un administrador.", 400);
+        }
+        if (pj2Code.para && pj2Code.para !== discordId) {
+          throw new RegistrationError("Ese código está reservado para otra persona.", 403);
+        }
+        const consumed = await tx.$executeRaw`
+          UPDATE pj2_codigos SET usado_por = ${discordId}, usado = ${Date.now()}
+          WHERE codigo = ${code} AND guild = ${guildId} AND usado_por IS NULL
+            AND expira > ${Date.now()} AND (para IS NULL OR para = ${discordId})
+        `;
+        if (consumed !== 1) {
+          throw new RegistrationError("Ese código ya no está disponible. Pide uno nuevo.", 409);
+        }
+      }
+
+      const accounts = characterSlot === 1
+        ? await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
+            Prisma.sql`SELECT cash, bank FROM eco
+              WHERE guild = ${guildId} AND user = ${characterKey} LIMIT 1`,
+          )
+        : [];
       const account = accounts[0] ?? null;
-      const cash = account?.cash ?? 850_000;
-      const bank = account?.bank ?? 4_250_000;
+      const cash = account?.cash ?? (characterSlot === 1 ? 850_000 : 0);
+      const bank = account?.bank ?? (characterSlot === 1 ? 4_250_000 : 0);
       const nombres = input.nombres.toLocaleUpperCase("es-CO");
       const apellidos = input.apellidos.toLocaleUpperCase("es-CO");
       const citizen = await tx.citizen.create({
         data: {
-          discordId,
+          discordId: characterKey,
           discordTag: session.user.discordTag ?? session.user.name ?? "Ciudadano",
           robloxUsername: input.robloxUsername,
           robloxAvatarUrl: avatar.url,
@@ -255,26 +324,28 @@ export async function POST(request: Request) {
           banco: bank,
           transacciones: account
             ? undefined
-            : {
-                create: {
-                  tipo: "ABONO",
-                  monto: 4_250_000,
-                  detalle: "Apertura de cuenta - bono ciudadano inicial",
-                },
-              },
+            : characterSlot === 1
+              ? {
+                  create: {
+                    tipo: "ABONO",
+                    monto: 4_250_000,
+                    detalle: "Apertura de cuenta - bono ciudadano inicial",
+                  },
+                }
+              : undefined,
         },
         include: { transacciones: true },
       });
 
       if (!account) {
         await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
-          VALUES (${guildId}, ${discordId}, ${cash}, ${bank})`);
+          VALUES (${guildId}, ${characterKey}, ${cash}, ${bank})`);
       }
       const now = Date.now();
       await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
         (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
          sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
-        VALUES (${guildId}, ${discordId}, ${nombres}, ${apellidos}, ${input.fechaNacimiento},
+        VALUES (${guildId}, ${characterKey}, ${nombres}, ${apellidos}, ${input.fechaNacimiento},
          ${input.lugarNacimiento.toLocaleUpperCase("es-CO")}, ${input.robloxUsername},
          ${avatar.userId}, ${input.sexo}, ${input.rh}, ${input.estatura.replace(",", ".")},
          ${nuip.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}, ${BigInt(now)},
@@ -282,8 +353,11 @@ export async function POST(request: Request) {
          ${input.expedicion.toLocaleUpperCase("es-CO")})`);
       return citizen;
     });
-    return NextResponse.json({ citizen }, { status: 201 });
+    return NextResponse.json({ citizen, activeCharacter: 1, hasSecondCharacter: characterSlot === 2 }, { status: 201 });
   } catch (error) {
+    if (error instanceof RegistrationError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json(
         { error: "El NUIP o la cuenta de Discord ya esta registrado." },

@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "./auth";
 import { prisma } from "./prisma";
+import { botCharacterIdentity } from "./shared-citizen";
 
 export type PanelId =
   | "ponal"
@@ -53,9 +54,10 @@ export function invalidateAccessCache(discordId: string) {
 export async function hasActiveSanction(discordId: string): Promise<boolean> {
   const guild = process.env.GUILD_ID || process.env.DISCORD_GUILD_ID;
   if (!guild) return false;
+  const user = botCharacterIdentity(discordId).user;
   const rows = await prisma.$queryRaw<Array<{ active: number }>>`
     SELECT 1 AS active FROM sanciones
-    WHERE guild = ${guild} AND user = ${discordId}
+    WHERE guild = ${guild} AND user = ${user}
       AND COALESCE(revocada, 0) = 0 AND date + duracion > ${Date.now()}
     LIMIT 1
   `;

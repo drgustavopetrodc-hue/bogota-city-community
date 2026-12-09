@@ -29,11 +29,14 @@ const SEX_OPTIONS = [
 type CiudadaniaProps = {
   session: Session | null;
   citizen: Citizen | null;
+  activeCharacter: 1 | 2;
+  hasSecondCharacter: boolean;
   form: CitizenForm;
   loading: boolean;
   updateForm: (field: keyof CitizenForm, value: string) => void;
   generateNuip: () => void;
   registerCitizen: (event: FormEvent<HTMLFormElement>) => void;
+  registerSecondCharacter: (event: FormEvent<HTMLFormElement>, code: string) => void;
   payFine: (recordId: string) => Promise<boolean>;
   sanciones: SanctionEntry[];
   notify: (type: "success" | "error", text: string) => void;
@@ -98,16 +101,20 @@ export default function CedulaSection(props: CiudadaniaProps) {
 function CedulaContent({
   session,
   citizen,
+  activeCharacter,
+  hasSecondCharacter,
   form,
   loading,
   updateForm,
   generateNuip,
   registerCitizen,
+  registerSecondCharacter,
   sanciones,
   notify,
 }: Omit<CiudadaniaProps, "payFine">) {
   const cardRef = useRef<HTMLElement>(null);
   const [downloading, setDownloading] = useState(false);
+  const [pj2Code, setPj2Code] = useState("");
   const suspended = sanciones.some((sanction) => sanction.status === "ACTIVA");
 
   const downloadCard = async () => {
@@ -182,6 +189,10 @@ function CedulaContent({
     return (
       <div className="stagger space-y-6">
         <SectionHeading eyebrow="Registro civil" title="Cédula de ciudadanía" />
+        <p className="rounded-xl border border-butter-300/20 bg-butter-300/5 px-4 py-3 text-sm text-butter-100">
+          Personaje activo en Discord: <strong>Personaje {activeCharacter}</strong>
+          {hasSecondCharacter && " · Los datos cambian al usar /personaje cambiar en el bot."}
+        </p>
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="glass w-full space-y-5 p-4 sm:p-6">
@@ -252,6 +263,52 @@ function CedulaContent({
               )}
             </PanelCard>
           </div>
+
+          {!hasSecondCharacter && (
+            <PanelCard title="Crear Personaje 2">
+              <p className="mb-4 text-sm text-slate-400">
+                Ingresa el código de un solo uso emitido por el bot con <code>/pj2 codigo</code>.
+                Este personaje tendrá su propia cédula, saldo y expediente.
+              </p>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  registerSecondCharacter(event, pj2Code);
+                }}
+                className="grid gap-4 sm:grid-cols-2"
+              >
+                <label className="block sm:col-span-2">
+                  <span className="label">Código PJ2</span>
+                  <input
+                    required
+                    value={pj2Code}
+                    onChange={(event) => setPj2Code(event.target.value)}
+                    className="input font-mono uppercase"
+                    placeholder="PJ2-XXXX-XXXX"
+                  />
+                </label>
+                <label className="block">
+                  <span className="label">NUIP</span>
+                  <input readOnly value={form.nuip} className="input cursor-default font-mono text-butter-200" />
+                </label>
+                <FormField label="Usuario de Roblox" value={form.robloxUsername} onChange={(value) => updateForm("robloxUsername", value)} required />
+                <FormField label="Apellidos" value={form.apellidos} onChange={(value) => updateForm("apellidos", value)} required />
+                <FormField label="Nombres" value={form.nombres} onChange={(value) => updateForm("nombres", value)} required />
+                <FormField label="Fecha de nacimiento" type="date" value={form.fechaNacimiento} onChange={(value) => updateForm("fechaNacimiento", value)} required />
+                <FormField label="Lugar de nacimiento" value={form.lugarNacimiento} onChange={(value) => updateForm("lugarNacimiento", value)} required />
+                <FormField label="Estatura (m)" value={form.estatura} onChange={(value) => updateForm("estatura", value)} placeholder="1.75" inputMode="decimal" required />
+                <SelectField label="Grupo sanguíneo" value={form.rh} onChange={(value) => updateForm("rh", value)} options={BLOOD_TYPES} />
+                <SelectField label="Sexo" value={form.sexo} onChange={(value) => updateForm("sexo", value)} options={SEX_OPTIONS} />
+                <button
+                  disabled={loading || !pj2Code.trim()}
+                  type="submit"
+                  className="btn-primary sm:col-span-2"
+                >
+                  {loading ? "Creando…" : "Crear Personaje 2"}
+                </button>
+              </form>
+            </PanelCard>
+          )}
         </div>
       </div>
     );

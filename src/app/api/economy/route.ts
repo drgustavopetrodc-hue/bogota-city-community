@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       if (!sender) throw new OperationError("Debes emitir tu cedula antes de usar el banco.");
       const senderAccounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
         Prisma.sql`SELECT cash, bank FROM eco
-          WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1`,
+          WHERE guild = ${guildId} AND user = ${sender.discordId} LIMIT 1`,
       );
       const senderAccount = senderAccounts[0] ?? null;
       if (!senderAccount) throw new OperationError("No se encontró la cuenta compartida.");
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
 
         const debit = await tx.$executeRaw(
           Prisma.sql`UPDATE eco SET bank = bank - ${monto}
-            WHERE guild = ${guildId} AND user = ${discordId} AND bank >= ${monto}`,
+            WHERE guild = ${guildId} AND user = ${sender.discordId} AND bank >= ${monto}`,
         );
         if (debit !== 1) {
           throw new OperationError("Fondos insuficientes en cuenta bancaria.");
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
       } else if (operation === "retirar") {
         const debit = await tx.$executeRaw(
           Prisma.sql`UPDATE eco SET bank = bank - ${monto}, cash = cash + ${monto}
-            WHERE guild = ${guildId} AND user = ${discordId} AND bank >= ${monto}`,
+            WHERE guild = ${guildId} AND user = ${sender.discordId} AND bank >= ${monto}`,
         );
         if (debit !== 1) {
           throw new OperationError("Saldo insuficiente en el banco.");
@@ -161,7 +161,7 @@ export async function POST(request: Request) {
       } else {
         const debit = await tx.$executeRaw(
           Prisma.sql`UPDATE eco SET cash = cash - ${monto}, bank = bank + ${monto}
-            WHERE guild = ${guildId} AND user = ${discordId} AND cash >= ${monto}`,
+            WHERE guild = ${guildId} AND user = ${sender.discordId} AND cash >= ${monto}`,
         );
         if (debit !== 1) {
           throw new OperationError("Efectivo insuficiente en el bolsillo.");

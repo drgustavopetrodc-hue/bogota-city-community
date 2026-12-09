@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { audit, fail, isObject, requirePanel, str } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { getSharedGuildId } from "@/lib/shared-citizen";
+import { botCharacterIdentity, getSharedGuildId } from "@/lib/shared-citizen";
 
 export const dynamic = "force-dynamic";
 const RESOURCES = [
@@ -35,6 +35,7 @@ async function getPersonSummary(nuip: string) {
   });
   if (!citizen) return null;
   const guild = getSharedGuildId();
+  const character = botCharacterIdentity(citizen.discordId);
   const [
     records,
     cases,
@@ -58,9 +59,9 @@ async function getPersonSummary(nuip: string) {
     prisma.judicialComplaint.count({ where: { citizenId: citizen.id } }),
     prisma.judicialInvestigation.count({ where: { complaint: { citizenId: citizen.id } } }),
     prisma.judicialHearing.count({ where: { courtCase: { citizenId: citizen.id } } }),
-    prisma.postulation.count({ where: { applicantId: citizen.discordId } }),
-    guild ? prisma.botFine.count({ where: { guild, user: citizen.discordId, pj: 1 } }) : 0,
-    guild ? prisma.botArrest.count({ where: { guild, user: citizen.discordId, pj: 1 } }) : 0,
+    prisma.postulation.count({ where: { applicantId: character.user } }),
+    guild ? prisma.botFine.count({ where: { guild, user: character.user, pj: character.pj } }) : 0,
+    guild ? prisma.botArrest.count({ where: { guild, user: character.user, pj: character.pj } }) : 0,
   ]);
   const counts = { records, cases, vehicles, licenses, licenseApplications, transactions, complaints, investigations, hearings, postulations, botFines, botArrests };
   return {
@@ -246,6 +247,7 @@ async function resetCitizen(nuip: string, confirmNuip: string, guild: string) {
   if (confirmNuip !== nuip) return false;
   const citizen = await prisma.citizen.findUnique({ where: { nuip } });
   if (!citizen) return false;
+  const character = botCharacterIdentity(citizen.discordId);
 
   await prisma.$transaction(async (tx) => {
     const complaints = await tx.judicialComplaint.findMany({
@@ -266,8 +268,8 @@ async function resetCitizen(nuip: string, confirmNuip: string, guild: string) {
       await tx.judicialHearing.deleteMany({ where: { caseId: { in: caseIds } } });
     }
     await tx.courtCase.deleteMany({ where: { citizenId: citizen.id } });
-    await tx.botFine.deleteMany({ where: { guild, user: citizen.discordId, pj: 1 } });
-    await tx.botArrest.deleteMany({ where: { guild, user: citizen.discordId, pj: 1 } });
+    await tx.botFine.deleteMany({ where: { guild, user: character.user, pj: character.pj } });
+    await tx.botArrest.deleteMany({ where: { guild, user: character.user, pj: character.pj } });
     await tx.botCedula.deleteMany({ where: { guild, user: citizen.discordId } });
     await tx.botEconomy.updateMany({
       where: { guild, user: citizen.discordId },
@@ -285,6 +287,7 @@ async function deletePersonRecords(nuip: string, confirmNuip: string, guild: str
     select: { id: true, discordId: true, nombres: true, apellidos: true },
   });
   if (!citizen) return null;
+  const character = botCharacterIdentity(citizen.discordId);
   const summary = await getPersonSummary(nuip);
   if (!summary) return null;
 
@@ -314,9 +317,9 @@ async function deletePersonRecords(nuip: string, confirmNuip: string, guild: str
     await tx.license.deleteMany({ where: { citizenId: citizen.id } });
     await tx.licenseApplication.deleteMany({ where: { citizenId: citizen.id } });
     await tx.transaction.deleteMany({ where: { citizenId: citizen.id } });
-    await tx.postulation.deleteMany({ where: { applicantId: citizen.discordId } });
-    await tx.botFine.deleteMany({ where: { guild, user: citizen.discordId, pj: 1 } });
-    await tx.botArrest.deleteMany({ where: { guild, user: citizen.discordId, pj: 1 } });
+    await tx.postulation.deleteMany({ where: { applicantId: character.user } });
+    await tx.botFine.deleteMany({ where: { guild, user: character.user, pj: character.pj } });
+    await tx.botArrest.deleteMany({ where: { guild, user: character.user, pj: character.pj } });
     await tx.citizen.update({
       where: { id: citizen.id },
       data: { multas: 0 },

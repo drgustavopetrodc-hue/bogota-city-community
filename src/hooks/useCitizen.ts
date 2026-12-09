@@ -14,6 +14,8 @@ export function useCitizen() {
   const { data: session, status } = useSession();
   const [citizen, setCitizen] = useState<Citizen | null>(null);
   const [sanciones, setSanciones] = useState<SanctionEntry[]>([]);
+  const [activeCharacter, setActiveCharacter] = useState<1 | 2>(1);
+  const [hasSecondCharacter, setHasSecondCharacter] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [form, setForm] = useState<CitizenForm>(initialForm);
@@ -31,34 +33,42 @@ export function useCitizen() {
     }));
   }, []);
 
+  const refreshCitizen = useCallback(async (showError = false) => {
+    try {
+      const response = await fetch("/api/citizen", { cache: "no-store" });
+      const data = await readResponse(response);
+      if (!response.ok) throw new Error(data.error ?? "No se pudo cargar tu registro.");
+      setCitizen(data.citizen ?? null);
+      setSanciones(data.sanciones ?? []);
+      setActiveCharacter(data.activeCharacter === 2 ? 2 : 1);
+      setHasSecondCharacter(data.hasSecondCharacter === true);
+    } catch (error) {
+      if (showError) {
+        notify("error", error instanceof Error ? error.message : "No se pudo cargar tu registro.");
+      } else {
+        console.warn("No se pudo actualizar el personaje activo:", error);
+      }
+    }
+  }, [notify]);
+
   useEffect(() => {
     if (status !== "authenticated") {
       setCitizen(null);
       setSanciones([]);
+      setActiveCharacter(1);
+      setHasSecondCharacter(false);
       return;
     }
 
-    let active = true;
-    fetch("/api/citizen")
-      .then(async (response) => {
-        const data = await readResponse(response);
-        if (!response.ok) throw new Error(data.error ?? "No se pudo cargar tu registro.");
-        if (active) setCitizen(data.citizen ?? null);
-        if (active) setSanciones(data.sanciones ?? []);
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          notify(
-            "error",
-            error instanceof Error ? error.message : "No se pudo cargar tu registro.",
-          );
-        }
-      });
-
+    void refreshCitizen(true);
+    const interval = window.setInterval(() => void refreshCitizen(), 15_000);
+    const onFocus = () => void refreshCitizen();
+    window.addEventListener("focus", onFocus);
     return () => {
-      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [status, notify]);
+  }, [status, refreshCitizen]);
 
   const updateForm = (field: keyof CitizenForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -68,7 +78,11 @@ export function useCitizen() {
     setForm((current) => ({ ...current, nuip: createNuip() }));
   };
 
-  const registerCitizen = async (event: FormEvent<HTMLFormElement>) => {
+  const createCharacter = async (
+    event: FormEvent<HTMLFormElement>,
+    characterSlot: 1 | 2,
+    code?: string,
+  ) => {
     event.preventDefault();
     setLoading(true);
     const registration = {
@@ -85,20 +99,31 @@ export function useCitizen() {
       const response = await fetch("/api/citizen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(registration),
+        body: JSON.stringify({ ...registration, characterSlot, code }),
       });
       const data = await readResponse(response);
       if (!response.ok || !data.citizen) {
         throw new Error(data.error ?? "No se pudo registrar la cedula.");
       }
-      setCitizen(data.citizen);
-      notify("success", "Cedula emitida y vinculada a tu cuenta de Discord.");
+      await refreshCitizen();
+      notify(
+        "success",
+        characterSlot === 2
+          ? "Personaje 2 creado con el código del bot. Cámbialo desde Discord con /personaje cambiar."
+          : "Cedula emitida y vinculada a tu cuenta de Discord.",
+      );
     } catch (error) {
       notify("error", error instanceof Error ? error.message : "Error al registrar la cedula.");
     } finally {
       setLoading(false);
     }
   };
+
+  const registerCitizen = (event: FormEvent<HTMLFormElement>) =>
+    createCharacter(event, 1);
+
+  const registerSecondCharacter = (event: FormEvent<HTMLFormElement>, code: string) =>
+    createCharacter(event, 2, code);
 
   /** Devuelve true si la operación salió bien (para limpiar el formulario). */
   const operateBank = async (
@@ -155,6 +180,8 @@ export function useCitizen() {
     status,
     citizen,
     sanciones,
+    activeCharacter,
+    hasSecondCharacter,
     loading,
     message,
     form,
@@ -162,6 +189,7 @@ export function useCitizen() {
     updateForm,
     generateNuip,
     registerCitizen,
+    registerSecondCharacter,
     operateBank,
     payFine,
   };
