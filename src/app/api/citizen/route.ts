@@ -160,8 +160,8 @@ export async function GET() {
       syncSharedCitizen(tx, guildId, discordId),
     );
     const activeCharacter = citizen?.discordId.endsWith(":2") ? 2 : 1;
-    const secondCharacters = await prisma.$queryRaw<Array<{ exists: number }>>`
-      SELECT 1 AS exists FROM cedulas
+    const secondCharacters = await prisma.$queryRaw<Array<{ found: number }>>`
+      SELECT 1 AS found FROM cedulas
       WHERE guild = ${guildId} AND user = ${`${discordId}:2`} LIMIT 1
     `;
     if (citizen?.robloxAvatarUrl === placeholderAvatar) {
@@ -256,15 +256,15 @@ export async function POST(request: Request) {
           throw new RegistrationError("Ya tienes una cédula vinculada al bot. Recarga tus datos.", 409);
         }
       } else {
-        const primary = await tx.$queryRaw<Array<{ exists: number }>>`
-          SELECT 1 AS exists FROM cedulas
+        const primary = await tx.$queryRaw<Array<{ found: number }>>`
+          SELECT 1 AS found FROM cedulas
           WHERE guild = ${guildId} AND user = ${discordId} LIMIT 1
         `;
         if (!primary.length) {
           throw new RegistrationError("Primero debes tener la cédula de tu Personaje 1.", 409);
         }
-        const secondary = await tx.$queryRaw<Array<{ exists: number }>>`
-          SELECT 1 AS exists FROM cedulas
+        const secondary = await tx.$queryRaw<Array<{ found: number }>>`
+          SELECT 1 AS found FROM cedulas
           WHERE guild = ${guildId} AND user = ${characterKey} LIMIT 1
         `;
         if (secondary.length) {
