@@ -37,6 +37,10 @@ export default function CitizenCard({
   const avatar = data.robloxUsername
     ? `/api/roblox/avatar?username=${encodeURIComponent(data.robloxUsername)}`
     : AVATAR_FALLBACK;
+  const signature = [
+    data.nombres.trim().split(/\s+/)[0],
+    data.apellidos.trim().split(/\s+/)[0],
+  ].filter(Boolean).join(" ");
 
   return (
     <article
@@ -181,7 +185,7 @@ export default function CitizenCard({
           fontWeight: 400,
         }}
       >
-        {[data.nombres, data.apellidos].filter(Boolean).join(" ") || "Firma del ciudadano"}
+        {signature || "Firma del ciudadano"}
       </p>
 
       {/* Aviso visible en la propia credencial para distinguirla de un documento oficial */}

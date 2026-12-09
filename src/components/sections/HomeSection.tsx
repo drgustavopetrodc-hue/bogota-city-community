@@ -11,8 +11,8 @@ const SERVER_CODE = "B";
 const TEAM = [
   { role: "Presidente y diseñador Web", name: "Director Kim", discordId: "1335396733152264264" },
   { role: "Presidente", name: "Sebas", discordId: "1405986938414174338" },
-  { role: "Vicepresidente", name: "Juan", discordId: "1424151377717891232" },
   { role: "Vicepresidente y diseñador del bot", name: "Monti", discordId: "908543532573282336" },
+  { role: "Vicepresidente", name: "Juan", discordId: "1424151377717891232" },
   { role: "Vicepresidente y Liveries Designer Principal", name: "Namd", discordId: "1252390180812488755" },
   { role: "Secretatrio General", name: "Andresitoww", discordId: "1445611358686023740" },
   { role: "Secretario General", name: "Kevin", discordId: "1539408305930240061" },
