@@ -11,7 +11,7 @@ type Stats = { citizens: number; activeRecords: number; openCases: number; vehic
 type Area = "juntas" | "rrhh" | "administracion" | "moderacion";
 
 const AREAS: { id: Area; label: string; description: string }[] = [
-  { id: "juntas", label: "Juntas", description: "Gestión general de la página y eliminación de registros." },
+  { id: "juntas", label: "Junta Directiva", description: "Gestión general de la página y eliminación de registros." },
   { id: "rrhh", label: "Recursos Humanos", description: "Gestión del staff, cargos y advertencias." },
   { id: "administracion", label: "Administración", description: "Reinicio de personajes por CK." },
   { id: "moderacion", label: "Moderación", description: "Sanciones administrativas y suspensión del portal." },
@@ -127,7 +127,8 @@ function JuntasArea({ notify }: { notify: Notify }) {
         ))}
       </div>
 
-      <DataManagementArea mode="all" />
+      <DataManagementArea mode="all" onChanged={loadOverview} />
+      <PersonRecordsManager onChanged={loadOverview} />
 
       <PanelCard title="Ajustar saldos y multas">
         <CitizenPicker onSelect={load} />
@@ -155,11 +156,14 @@ function JuntasArea({ notify }: { notify: Notify }) {
   );
 }
 
-function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
+function DataManagementArea({ mode, onChanged }: { mode: "all" | "ck"; onChanged?: () => Promise<void> }) {
   const [resource, setResource] = useState("citizens");
+  const [recordType, setRecordType] = useState("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
-  const [records, setRecords] = useState<Array<{ id: string; title: string; detail: string; nuip?: string }>>([]);
+  const [records, setRecords] = useState<Array<{ id: string; title: string; detail: string; nuip?: string; recordType?: string }>>([]);
+  const [recordTypeCounts, setRecordTypeCounts] = useState<Record<string, number>>({});
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -189,25 +193,27 @@ function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
     setError(null);
     setSelected(null);
     try {
-      const data = await panelFetch<{ records: typeof records }>(
-        `/api/panel/admin/manage?resource=${resource}&q=${encodeURIComponent(search)}`,
+      const data = await panelFetch<{ records: typeof records; total: number; recordTypeCounts: Record<string, number> }>(
+        `/api/panel/admin/manage?resource=${resource}&q=${encodeURIComponent(search)}${recordType ? `&recordType=${recordType}` : ""}`,
       );
       setRecords(data.records);
+      setTotal(data.total ?? data.records.length);
+      setRecordTypeCounts(data.recordTypeCounts ?? {});
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudieron cargar los registros.");
     } finally {
       setLoading(false);
     }
-  }, [resource, search]);
+  }, [resource, recordType, search]);
 
   useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
   const deleteSelected = async () => {
-    if (!selected || reason.trim().length < 5) return;
+    if (!selected || (mode === "ck" && reason.trim().length < 5)) return;
     if (resource === "citizens" && confirmNuip.replace(/[.\s-]/g, "") !== selected.nuip) return;
-    if (!window.confirm(`Esta acción es permanente.\n\n${selected.title}\nMotivo: ${reason.trim()}\n\n¿Deseas continuar?`)) return;
+    if (!window.confirm(`Esta acción es permanente.\n\n${selected.title}${reason.trim() ? `\nMotivo: ${reason.trim()}` : ""}\n\n¿Deseas continuar?`)) return;
     setBusy(true);
     try {
       await panelFetch("/api/panel/admin/manage", {
@@ -215,7 +221,8 @@ function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
         body: {
           resource,
           id: selected.id,
-          reason: reason.trim(),
+          ...(reason.trim() ? { reason: reason.trim() } : {}),
+          ...(mode === "ck" ? { requireReason: true } : {}),
           ...(resource === "citizens" ? { nuip: selected.nuip, confirmNuip: confirmNuip.replace(/[.\s-]/g, "") } : {}),
         },
       });
@@ -223,8 +230,42 @@ function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
       setConfirmNuip("");
       setSelected(null);
       await loadRecords();
+      if (onChanged) await onChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudo eliminar el registro.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAll = async (targetResource: string, operation: "all" | "type", targetRecordType?: string) => {
+    const targetCount = targetResource !== resource
+      ? 0
+      : targetRecordType
+        ? recordTypeCounts[targetRecordType] ?? 0
+        : total;
+    if (targetCount <= 0) {
+      setError("Esta categoría no tiene registros para eliminar.");
+      return;
+    }
+    const description = targetRecordType ? `el tipo ${targetRecordType}` : `la categoría ${resources.find((item) => item.value === targetResource)?.label ?? targetResource}`;
+    if (!window.confirm(`Se eliminarán ${targetCount} registros de ${description} en toda la página. Esta acción es permanente. ¿Continuar?`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await panelFetch<{ deleted: number }>("/api/panel/admin/manage", {
+        method: "DELETE",
+        body: { resource: targetResource, mode: operation, ...(targetRecordType ? { recordType: targetRecordType } : {}) },
+      });
+      setSelected(null);
+      setReason("");
+      setConfirmNuip("");
+      setError(null);
+      window.alert(`Se eliminaron ${result.deleted} registros de ${description}.`);
+      await loadRecords();
+      if (onChanged) await onChanged();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudieron eliminar los registros.");
     } finally {
       setBusy(false);
     }
@@ -235,10 +276,38 @@ function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
       {mode === "all" && <p className="mb-4 text-sm text-slate-400">Busca y elimina registros de la página. Las cédulas se eliminan mediante un reinicio de personaje (CK).</p>}
       {mode === "ck" && <p className="mb-4 text-sm text-slate-400">El CK elimina permanentemente la cédula y los datos del personaje vinculados, incluidos registros, casos, vehículos, licencias, multas y saldo compartido con el bot.</p>}
       <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_1fr_auto]">
-        <SelectField label="Tipo de registro" value={resource} onChange={(value) => { setResource(value); setSearch(""); setQuery(""); }} options={resources} />
+        <SelectField label="Tipo de registro" value={resource} onChange={(value) => { setResource(value); setSearch(""); setQuery(""); setRecordType(""); }} options={resources} />
         <FormField label="Buscar" value={query} onChange={setQuery} placeholder="NUIP, nombre, título, ID…" />
         <button type="button" className="btn-ghost self-end" onClick={() => setSearch(query.trim())}>Buscar</button>
       </div>
+      {resource === "records" && mode === "all" && (
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <SelectField
+            label="Filtrar por subtipo"
+            value={recordType}
+            onChange={setRecordType}
+            options={[
+              { value: "", label: "Todos los registros" },
+              { value: "MULTA", label: "Multas" },
+              { value: "CAPTURA", label: "Capturas" },
+              { value: "ANTECEDENTE", label: "Antecedentes" },
+              { value: "COMPARENDO", label: "Comparendos" },
+              { value: "SANCION", label: "Sanciones" },
+            ]}
+          />
+          <button type="button" disabled={busy || total === 0} onClick={() => void deleteAll(resource, recordType ? "type" : "all", recordType || undefined)} className="rounded-lg bg-red-700/80 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+            Eliminar todos ({total})
+          </button>
+        </div>
+      )}
+      {mode === "all" && resource !== "citizens" && resource !== "records" && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-red-400/15 bg-red-400/5 p-3">
+          <span className="text-xs text-slate-400">{total} registros en esta categoría</span>
+          <button type="button" disabled={busy || total === 0} onClick={() => void deleteAll(resource, "all")} className="rounded-lg bg-red-700/80 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+            Eliminar todos de esta categoría
+          </button>
+        </div>
+      )}
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">{error}</p>}
       <div className="mt-4">
         {loading ? <p className="text-sm text-slate-400">Cargando registros…</p> : records.length === 0 ? (
@@ -251,9 +320,21 @@ function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
                   <span className="block truncate text-sm font-semibold text-white">{record.title}</span>
                   <span className="block text-xs text-slate-400">{record.detail}</span>
                 </span>
-                <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => { setSelected(record); setReason(""); setConfirmNuip(""); }}>
-                  {resource === "citizens" ? "Iniciar CK" : "Eliminar"}
-                </button>
+                <span className="flex flex-wrap gap-2">
+                  <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => { setSelected(record); setReason(""); setConfirmNuip(""); }}>
+                    {resource === "citizens" ? "Iniciar CK" : "Eliminar"}
+                  </button>
+                  {mode === "all" && resource !== "citizens" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="rounded-lg px-3 py-1.5 text-xs font-bold text-red-300 transition hover:bg-red-400/10 disabled:opacity-50"
+                      onClick={() => void deleteAll(resource, "type", resource === "records" ? record.recordType : undefined)}
+                    >
+                      Eliminar todos de este tipo
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -275,12 +356,14 @@ function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
               inputMode="numeric"
             />
           )}
-          <label className="block">
-            <span className="label">Motivo obligatorio</span>
-            <textarea required minLength={5} maxLength={300} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} className="input resize-y" />
-          </label>
+          {mode === "ck" && (
+            <label className="block">
+              <span className="label">Motivo obligatorio</span>
+              <textarea required minLength={5} maxLength={300} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} className="input resize-y" />
+            </label>
+          )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy || reason.trim().length < 5 || (resource === "citizens" && confirmNuip.replace(/[.\s-]/g, "") !== selected.nuip)} onClick={() => void deleteSelected()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            <button type="button" disabled={busy || (mode === "ck" && reason.trim().length < 5) || (resource === "citizens" && confirmNuip.replace(/[.\s-]/g, "") !== selected.nuip)} onClick={() => void deleteSelected()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
               {busy ? "Procesando…" : resource === "citizens" ? "Eliminar personaje (CK)" : "Eliminar registro"}
             </button>
             <button type="button" disabled={busy} onClick={() => setSelected(null)} className="btn-ghost">Cancelar</button>
@@ -288,6 +371,105 @@ function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
         </div>
       )}
       {mode === "ck" && <p className="mt-4 text-xs text-slate-500">Las advertencias y sanciones de moderación asociadas a la cuenta Discord se conservan; el CK reinicia los datos del personaje.</p>}
+    </PanelCard>
+  );
+}
+
+type PersonRecordSummary = {
+  citizen: { nuip: string; nombres: string; apellidos: string };
+  counts: Record<string, number>;
+  total: number;
+};
+
+function PersonRecordsManager({ onChanged }: { onChanged: () => Promise<void> }) {
+  const [summary, setSummary] = useState<PersonRecordSummary | null>(null);
+  const [confirmNuip, setConfirmNuip] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadPerson = async (nuip: string) => {
+    setSummary(null);
+    setConfirmNuip("");
+    setError(null);
+    try {
+      setSummary(await panelFetch<PersonRecordSummary>(
+        `/api/panel/admin/manage?resource=person&nuip=${encodeURIComponent(nuip)}`,
+      ));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo cargar el expediente.");
+    }
+  };
+
+  const clearPersonRecords = async () => {
+    if (!summary || confirmNuip.replace(/[.\s-]/g, "") !== summary.citizen.nuip) return;
+    if (!window.confirm(`Se eliminarán los registros asociados a ${summary.citizen.nombres} ${summary.citizen.apellidos}, pero se conservarán su cédula y saldo. Esta acción es permanente. ¿Continuar?`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await panelFetch<{ deleted: number }>("/api/panel/admin/manage", {
+        method: "DELETE",
+        body: {
+          mode: "person",
+          nuip: summary.citizen.nuip,
+          confirmNuip: confirmNuip.replace(/[.\s-]/g, ""),
+        },
+      });
+      window.alert(`Se eliminaron ${result.deleted} registros. La cédula y el saldo se conservaron.`);
+      await loadPerson(summary.citizen.nuip);
+      await onChanged();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudieron eliminar los registros.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const countLabels: Record<string, string> = {
+    records: "Antecedentes, multas y registros",
+    cases: "Casos judiciales",
+    vehicles: "Vehículos",
+    licenses: "Licencias",
+    licenseApplications: "Solicitudes de licencia",
+    transactions: "Transacciones",
+    complaints: "Denuncias",
+    investigations: "Investigaciones",
+    hearings: "Audiencias",
+    postulations: "Postulaciones",
+    botFines: "Multas del bot",
+    botArrests: "Capturas del bot",
+  };
+
+  return (
+    <PanelCard title="Limpiar registros de una persona">
+      <p className="mb-4 text-sm text-slate-400">Elimina los registros del expediente, casos, licencias, vehículos, transacciones y multas/capturas del bot. Conserva la cédula, advertencias, sanciones y efectivo/banco.</p>
+      <CitizenPicker onSelect={(nuip) => void loadPerson(nuip)} />
+      {error && <p role="alert" className="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200">{error}</p>}
+      {summary && (
+        <div className="mt-4 space-y-4 rounded-xl border border-red-400/20 bg-red-400/5 p-4">
+          <div>
+            <p className="font-semibold text-white">{summary.citizen.nombres} {summary.citizen.apellidos}</p>
+            <p className="text-xs text-slate-400">NUIP {summary.citizen.nuip} · {summary.total} registros relacionados</p>
+          </div>
+          <ul className="grid gap-2 text-xs text-slate-300 sm:grid-cols-2">
+            {Object.entries(summary.counts).map(([key, count]) => (
+              <li key={key} className="flex justify-between gap-3 rounded-lg bg-black/10 px-3 py-2">
+                <span>{countLabels[key] ?? key}</span>
+                <b>{count}</b>
+              </li>
+            ))}
+          </ul>
+          <FormField
+            label={`Escribe el NUIP ${summary.citizen.nuip} para confirmar`}
+            value={confirmNuip}
+            onChange={setConfirmNuip}
+            mono
+            inputMode="numeric"
+          />
+          <button type="button" disabled={busy || summary.total === 0 || confirmNuip.replace(/[.\s-]/g, "") !== summary.citizen.nuip} onClick={() => void clearPersonRecords()} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            {busy ? "Procesando…" : "Eliminar registros de esta persona"}
+          </button>
+        </div>
+      )}
     </PanelCard>
   );
 }
