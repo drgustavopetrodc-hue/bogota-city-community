@@ -46,6 +46,10 @@ const NO_ACCESS: PanelAccess = {
 const cache = new Map<string, { at: number; roles: string[] }>();
 const TTL_MS = 60_000;
 
+export function invalidateAccessCache(discordId: string) {
+  cache.delete(discordId);
+}
+
 export async function hasActiveSanction(discordId: string): Promise<boolean> {
   const guild = process.env.GUILD_ID || process.env.DISCORD_GUILD_ID;
   if (!guild) return false;

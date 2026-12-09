@@ -1,20 +1,71 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { formatDate, panelFetch } from "@/lib/panelApi";
-import type { AuditEntry } from "@/lib/types";
-import { FormField } from "../ui";
+import type { AuditEntry, PanelRecord } from "@/lib/types";
+import { FormField, SelectField } from "../ui";
 import { Badge, CitizenPicker, PanelCard, ProfileCard, useProfile, useRunner, type Notify } from "./shared";
 
 type Stats = { citizens: number; activeRecords: number; openCases: number; vehicles: number };
+type Area = "juntas" | "rrhh" | "administracion" | "moderacion";
+
+const AREAS: { id: Area; label: string; description: string }[] = [
+  { id: "juntas", label: "Juntas", description: "Gestión general de la página y eliminación de registros." },
+  { id: "rrhh", label: "Recursos Humanos", description: "Gestión del staff, cargos y advertencias." },
+  { id: "administracion", label: "Administración", description: "Reinicio de personajes por CK." },
+  { id: "moderacion", label: "Moderación", description: "Sanciones administrativas y suspensión del portal." },
+];
 
 export default function AdminPanel({ notify }: { notify: Notify }) {
+  const [area, setArea] = useState<Area>("juntas");
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-butter-300">Panel administrativo</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold text-white">Administración</h1>
+        </div>
+        <Link href="/" className="btn-ghost inline-flex">Volver al portal</Link>
+      </header>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="glass p-3 lg:sticky lg:top-6">
+          <nav aria-label="Secciones de administración" className="flex gap-2 overflow-x-auto lg:block lg:space-y-2">
+            {AREAS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={area === item.id ? "page" : undefined}
+                onClick={() => setArea(item.id)}
+                className={`min-w-48 rounded-xl px-4 py-3 text-left transition lg:w-full ${
+                  area === item.id ? "bg-butter-300/15 text-butter-200 ring-1 ring-butter-300/30" : "text-slate-300 hover:bg-white/5"
+                }`}
+              >
+                <span className="block text-sm font-bold">{item.label}</span>
+                <span className="mt-1 block text-xs leading-5 text-slate-400">{item.description}</span>
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+        <section className="min-w-0 space-y-5">
+          {area === "juntas" && <JuntasArea notify={notify} />}
+          {area === "rrhh" && <HumanResourcesArea notify={notify} />}
+          {area === "administracion" && <DataManagementArea mode="ck" />}
+          {area === "moderacion" && <ModerationArea notify={notify} />}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function JuntasArea({ notify }: { notify: Notify }) {
   const { profile, load, refresh } = useProfile(notify);
   const { busy, run } = useRunner(notify);
   const [stats, setStats] = useState<Stats | null>(null);
   const [logs, setLogs] = useState<AuditEntry[]>([]);
   const [values, setValues] = useState({ efectivo: "", banco: "", multas: "" });
-  const [sanctionReason, setSanctionReason] = useState("");
 
   const loadOverview = useCallback(async () => {
     try {
@@ -43,16 +94,15 @@ export default function AdminPanel({ notify }: { notify: Notify }) {
   const save = async () => {
     if (!profile) return;
     const ok = await run(
-      () =>
-        panelFetch("/api/panel/admin", {
-          method: "POST",
-          body: {
-            nuip: profile.nuip,
-            efectivo: Number(values.efectivo),
-            banco: Number(values.banco),
-            multas: Number(values.multas),
-          },
-        }),
+      () => panelFetch("/api/panel/admin", {
+        method: "POST",
+        body: {
+          nuip: profile.nuip,
+          efectivo: Number(values.efectivo),
+          banco: Number(values.banco),
+          multas: Number(values.multas),
+        },
+      }),
       "Saldos actualizados.",
     );
     if (ok) {
@@ -61,48 +111,29 @@ export default function AdminPanel({ notify }: { notify: Notify }) {
     }
   };
 
-  const applySanction = async () => {
-    if (!profile || sanctionReason.trim().length < 3) return;
-    const ok = await run(
-      () =>
-        panelFetch("/api/panel/admin/sanctions", {
-          method: "POST",
-          body: { nuip: profile.nuip, reason: sanctionReason },
-        }),
-      "Sanción aplicada y suspensión del portal activada.",
-    );
-    if (ok) {
-      setSanctionReason("");
-      await refresh();
-      await loadOverview();
-    }
-  };
-
-  const tiles = stats
-    ? [
-        ["Ciudadanos", stats.citizens],
-        ["Registros activos", stats.activeRecords],
-        ["Casos abiertos", stats.openCases],
-        ["Vehículos", stats.vehicles],
-      ]
-    : [];
-
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {tiles.map(([label, value]) => (
-          <div key={label} className="glass p-5">
-            <p className="text-[0.68rem] font-bold uppercase tracking-[0.2em] text-slate-400">{label}</p>
-            <p className="mt-2 font-display text-3xl font-semibold text-butter-300">{value}</p>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {(stats ? [
+          ["Ciudadanos", stats.citizens],
+          ["Registros activos", stats.activeRecords],
+          ["Casos abiertos", stats.openCases],
+          ["Vehículos", stats.vehicles],
+        ] : []).map(([label, value]) => (
+          <div key={label} className="glass p-4">
+            <p className="text-[0.65rem] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+            <p className="mt-2 font-display text-2xl font-semibold text-butter-300">{value}</p>
           </div>
         ))}
       </div>
 
-      <CitizenPicker onSelect={load} />
-      {profile && (
-        <>
-          <ProfileCard profile={profile} showMoney />
-          <PanelCard title="Ajustar saldos y multas">
+      <DataManagementArea mode="all" />
+
+      <PanelCard title="Ajustar saldos y multas">
+        <CitizenPicker onSelect={load} />
+        {profile && (
+          <div className="mt-4 space-y-4">
+            <ProfileCard profile={profile} showMoney />
             <form
               className="grid gap-4 sm:grid-cols-3"
               onSubmit={(event) => {
@@ -115,89 +146,397 @@ export default function AdminPanel({ notify }: { notify: Notify }) {
               <FormField label="Multas" value={values.multas} onChange={(value) => setValues({ ...values, multas: value })} mono inputMode="numeric" required />
               <button type="submit" disabled={busy} className="btn-primary sm:col-span-3">Guardar cambios</button>
             </form>
-          </PanelCard>
-          <PanelCard title="Sanciones administrativas">
-            <p className="mb-4 text-sm text-slate-400">
-              Se usa el mismo historial progresivo del bot. La sanción aplica un timeout en Discord y suspende el acceso al portal hasta su vencimiento.
-            </p>
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void applySanction();
-              }}
-            >
+          </div>
+        )}
+      </PanelCard>
+
+      <ActivityLog logs={logs} />
+    </div>
+  );
+}
+
+function DataManagementArea({ mode }: { mode: "all" | "ck" }) {
+  const [resource, setResource] = useState("citizens");
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [records, setRecords] = useState<Array<{ id: string; title: string; detail: string; nuip?: string }>>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [confirmNuip, setConfirmNuip] = useState("");
+  const [selected, setSelected] = useState<{ id: string; title: string; detail: string; nuip?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const resources = mode === "ck"
+    ? [{ value: "citizens", label: "Cédulas para CK" }]
+    : [
+        { value: "citizens", label: "Cédulas · CK" },
+        { value: "records", label: "Antecedentes, multas y comparendos" },
+        { value: "cases", label: "Casos judiciales" },
+        { value: "vehicles", label: "Vehículos" },
+        { value: "licenses", label: "Licencias expedidas" },
+        { value: "licenseApplications", label: "Solicitudes de licencia" },
+        { value: "transactions", label: "Transacciones" },
+        { value: "complaints", label: "Denuncias" },
+        { value: "investigations", label: "Investigaciones" },
+        { value: "hearings", label: "Audiencias" },
+        { value: "postulations", label: "Postulaciones" },
+        { value: "warnings", label: "Advertencias del bot" },
+      ];
+
+  const loadRecords = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setSelected(null);
+    try {
+      const data = await panelFetch<{ records: typeof records }>(
+        `/api/panel/admin/manage?resource=${resource}&q=${encodeURIComponent(search)}`,
+      );
+      setRecords(data.records);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudieron cargar los registros.");
+    } finally {
+      setLoading(false);
+    }
+  }, [resource, search]);
+
+  useEffect(() => {
+    void loadRecords();
+  }, [loadRecords]);
+
+  const deleteSelected = async () => {
+    if (!selected || reason.trim().length < 5) return;
+    if (resource === "citizens" && confirmNuip.replace(/[.\s-]/g, "") !== selected.nuip) return;
+    if (!window.confirm(`Esta acción es permanente.\n\n${selected.title}\nMotivo: ${reason.trim()}\n\n¿Deseas continuar?`)) return;
+    setBusy(true);
+    try {
+      await panelFetch("/api/panel/admin/manage", {
+        method: "DELETE",
+        body: {
+          resource,
+          id: selected.id,
+          reason: reason.trim(),
+          ...(resource === "citizens" ? { nuip: selected.nuip, confirmNuip: confirmNuip.replace(/[.\s-]/g, "") } : {}),
+        },
+      });
+      setReason("");
+      setConfirmNuip("");
+      setSelected(null);
+      await loadRecords();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo eliminar el registro.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <PanelCard title={mode === "ck" ? "Eliminar cédula por CK" : "Gestión general de registros"}>
+      {mode === "all" && <p className="mb-4 text-sm text-slate-400">Busca y elimina registros de la página. Las cédulas se eliminan mediante un reinicio de personaje (CK).</p>}
+      {mode === "ck" && <p className="mb-4 text-sm text-slate-400">El CK elimina permanentemente la cédula y los datos del personaje vinculados, incluidos registros, casos, vehículos, licencias, multas y saldo compartido con el bot.</p>}
+      <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_1fr_auto]">
+        <SelectField label="Tipo de registro" value={resource} onChange={(value) => { setResource(value); setSearch(""); setQuery(""); }} options={resources} />
+        <FormField label="Buscar" value={query} onChange={setQuery} placeholder="NUIP, nombre, título, ID…" />
+        <button type="button" className="btn-ghost self-end" onClick={() => setSearch(query.trim())}>Buscar</button>
+      </div>
+      {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">{error}</p>}
+      <div className="mt-4">
+        {loading ? <p className="text-sm text-slate-400">Cargando registros…</p> : records.length === 0 ? (
+          <p className="text-sm text-slate-400">No se encontraron registros.</p>
+        ) : (
+          <ul className="max-h-[28rem] divide-y divide-white/5 overflow-y-auto pr-1">
+            {records.map((record) => (
+              <li key={record.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-white">{record.title}</span>
+                  <span className="block text-xs text-slate-400">{record.detail}</span>
+                </span>
+                <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => { setSelected(record); setReason(""); setConfirmNuip(""); }}>
+                  {resource === "citizens" ? "Iniciar CK" : "Eliminar"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {selected && (
+        <div className="mt-5 space-y-4 rounded-xl border border-red-400/25 bg-red-400/5 p-4">
+          <div>
+            <p className="text-sm font-bold text-red-200">{resource === "citizens" ? "Confirmar reinicio por CK" : "Confirmar eliminación permanente"}</p>
+            <p className="mt-1 text-sm text-slate-300">{selected.title}</p>
+            <p className="text-xs text-slate-400">{selected.detail}</p>
+          </div>
+          {resource === "citizens" && (
+            <FormField
+              label={`Escribe el NUIP ${selected.nuip} para confirmar`}
+              value={confirmNuip}
+              onChange={setConfirmNuip}
+              mono
+              inputMode="numeric"
+            />
+          )}
+          <label className="block">
+            <span className="label">Motivo obligatorio</span>
+            <textarea required minLength={5} maxLength={300} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} className="input resize-y" />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy || reason.trim().length < 5 || (resource === "citizens" && confirmNuip.replace(/[.\s-]/g, "") !== selected.nuip)} onClick={() => void deleteSelected()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+              {busy ? "Procesando…" : resource === "citizens" ? "Eliminar personaje (CK)" : "Eliminar registro"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setSelected(null)} className="btn-ghost">Cancelar</button>
+          </div>
+        </div>
+      )}
+      {mode === "ck" && <p className="mt-4 text-xs text-slate-500">Las advertencias y sanciones de moderación asociadas a la cuenta Discord se conservan; el CK reinicia los datos del personaje.</p>}
+    </PanelCard>
+  );
+}
+
+type HRData = {
+  roles: Array<{ id: string; name: string; position: number }>;
+  member?: { id: string; name: string; roleIds: string[] };
+  warnings?: Array<{ id: number; reason: string; mod: string; date: number }>;
+  actions?: Array<{
+    id: string;
+    targetId?: string;
+    targetName?: string;
+    action: string;
+    previousRole?: string | null;
+    newRole?: string | null;
+    reason: string;
+    actor: string;
+    createdAt: string;
+  }>;
+};
+
+function HumanResourcesArea({ notify }: { notify: Notify }) {
+  const [targetId, setTargetId] = useState("");
+  const [target, setTarget] = useState<HRData | null>(null);
+  const [data, setData] = useState<HRData | null>(null);
+  const [action, setAction] = useState("ASCENSO");
+  const [previousRoleId, setPreviousRoleId] = useState("");
+  const [newRoleId, setNewRoleId] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadRoles = useCallback(async () => {
+    try {
+      setData(await panelFetch<HRData>("/api/panel/admin/hr"));
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudieron cargar los roles de Discord.");
+    }
+  }, [notify]);
+  useEffect(() => { void loadRoles(); }, [loadRoles]);
+
+  const lookup = async () => {
+    if (!/^\d{17,20}$/.test(targetId.trim())) {
+      notify("error", "Escribe un ID de Discord válido.");
+      return;
+    }
+    try {
+      const result = await panelFetch<HRData>(`/api/panel/admin/hr?target=${encodeURIComponent(targetId.trim())}`);
+      setTarget(result);
+      setPreviousRoleId("");
+      setNewRoleId("");
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se encontró al usuario.");
+    }
+  };
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!target?.member) return;
+    setBusy(true);
+    try {
+      await panelFetch("/api/panel/admin/hr", {
+        method: "POST",
+        body: { targetId: target.member.id, action, previousRoleId, newRoleId, reason },
+      });
+      notify("success", action === "ADVERTENCIA" ? "Advertencia guardada en el historial del bot." : "Acción aplicada y registrada.");
+      setReason("");
+      await lookup();
+      await loadRoles();
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudo completar la acción.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const roleOptions = (target?.roles ?? data?.roles ?? []).map((role) => ({ value: role.id, label: role.name }));
+  const activeRoleOptions = roleOptions.filter((role) => target?.member?.roleIds.includes(role.value));
+  const needsRoleChange = ["ASCENSO", "DESCENSO", "DESTITUCION"].includes(action);
+
+  return (
+    <div className="space-y-5">
+      <PanelCard title="Buscar integrante del staff">
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <FormField label="ID de usuario Discord" value={targetId} onChange={setTargetId} inputMode="numeric" mono placeholder="123456789012345678" />
+          <button type="button" className="btn-primary self-end" onClick={() => void lookup()}>Consultar usuario</button>
+        </div>
+        {target?.member && <p className="mt-3 text-sm text-slate-300">Usuario: <b>{target.member.name}</b> · <span className="font-mono">{target.member.id}</span></p>}
+      </PanelCard>
+
+      {target?.member && (
+        <>
+          <PanelCard title="Acción de Recursos Humanos">
+            <form onSubmit={(event) => void submit(event)} className="space-y-4">
+              <SelectField
+                label="Acción"
+                value={action}
+                onChange={(value) => { setAction(value); setPreviousRoleId(""); setNewRoleId(""); }}
+                options={[
+                  { value: "ASCENSO", label: "Ascenso · cambiar rol Discord" },
+                  { value: "DESCENSO", label: "Descenso · cambiar rol Discord" },
+                  { value: "ADVERTENCIA", label: "Advertencia · guardar en historial del bot" },
+                  { value: "DESTITUCION", label: "Destitución · retirar rol Discord" },
+                ]}
+              />
+              {needsRoleChange && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <SelectField label="Rol actual (se retirará)" value={previousRoleId} onChange={setPreviousRoleId} options={activeRoleOptions} />
+                  {action !== "DESTITUCION" && (
+                    <SelectField label="Nuevo rol" value={newRoleId} onChange={setNewRoleId} options={roleOptions.filter((role) => role.value !== previousRoleId)} />
+                  )}
+                  <p className="text-xs text-slate-500 sm:col-span-2">Solo aparecen roles que el bot puede administrar. Debe estar por encima de ellos en Discord.</p>
+                </div>
+              )}
               <label className="block">
-                <span className="label">Motivo de la sanción</span>
-                <textarea
-                  required
-                  minLength={3}
-                  maxLength={300}
-                  value={sanctionReason}
-                  onChange={(event) => setSanctionReason(event.target.value)}
-                  className="input min-h-24 resize-y"
-                  placeholder="Describe el motivo..."
-                />
+                <span className="label">Motivo / observación</span>
+                <textarea required minLength={3} maxLength={300} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} className="input resize-y" />
               </label>
-              <p className="text-xs text-slate-500">
-                Nivel progresivo: 10 min, 1 h, 6 h, 24 h y hasta 7 días.
-              </p>
-              <button
-                type="submit"
-                disabled={busy || sanctionReason.trim().length < 3}
-                className="btn-primary w-full"
-              >
-                Aplicar sanción
+              <button type="submit" disabled={busy || reason.trim().length < 3 || (needsRoleChange && (!previousRoleId || (action !== "DESTITUCION" && !newRoleId)))} className="btn-primary w-full">
+                {busy ? "Guardando…" : action === "ADVERTENCIA" ? "Registrar advertencia" : "Aplicar cambio de cargo"}
               </button>
             </form>
+          </PanelCard>
 
-            <div className="mt-5 border-t border-white/10 pt-4">
-              <h3 className="mb-3 text-sm font-semibold text-white">Historial de sanciones</h3>
-              {(profile.sanciones ?? []).length === 0 ? (
-                <p className="text-sm text-slate-400">Sin sanciones.</p>
-              ) : (
-                <ul className="max-h-64 divide-y divide-white/5 overflow-y-auto pr-1">
-                  {(profile.sanciones ?? []).map((sanction) => (
-                    <li key={sanction.id} className="py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge>{sanction.status}</Badge>
-                        <span className="text-xs text-slate-400">
-                          Nivel {sanction.nivel} · vence {formatDate(sanction.expiresAt)}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-sm text-slate-200">{sanction.reason}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Aplicada por {sanction.mod} · {formatDate(sanction.createdAt)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          <PanelCard title="Historial de advertencias">
+            {!target.warnings?.length ? <p className="text-sm text-slate-400">Sin advertencias registradas.</p> : (
+              <ul className="divide-y divide-white/5">
+                {target.warnings.map((warning) => (
+                  <li key={warning.id} className="py-3">
+                    <p className="text-sm text-white">#{warning.id} · {warning.reason}</p>
+                    <p className="mt-1 text-xs text-slate-500">Por {warning.mod} · {formatDate(new Date(warning.date).toISOString())}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PanelCard>
+
+          <PanelCard title="Historial de acciones">
+            {!target.actions?.length ? <p className="text-sm text-slate-400">Sin acciones de RRHH registradas.</p> : (
+              <ul className="divide-y divide-white/5">
+                {target.actions.map((entry) => (
+                  <li key={entry.id} className="py-3">
+                    <p className="text-sm text-white"><Badge>{entry.action}</Badge> {entry.previousRole ?? "Sin rol"} → {entry.newRole ?? "Sin rol"}</p>
+                    <p className="mt-1 text-sm text-slate-300">{entry.reason}</p>
+                    <p className="mt-1 text-xs text-slate-500">{entry.actor} · {formatDate(entry.createdAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </PanelCard>
         </>
       )}
 
-      <PanelCard title="Registro de actividad">
-        {logs.length === 0 ? (
-          <p className="text-sm text-slate-400">Sin actividad todavía.</p>
-        ) : (
-          <ul className="max-h-96 divide-y divide-white/5 overflow-y-auto pr-1">
-            {logs.map((log) => (
-              <li key={log.id} className="py-3">
-                <p className="text-sm text-slate-200">
-                  <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.65rem] text-butter-300">{log.accion}</span>
-                  {log.detalle}
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">{log.actor} · {formatDate(log.createdAt)}</p>
+      <PanelCard title="Acciones recientes de Recursos Humanos">
+        {!data?.actions?.length ? <p className="text-sm text-slate-400">Sin acciones todavía.</p> : (
+          <ul className="max-h-80 divide-y divide-white/5 overflow-y-auto">
+            {data.actions.map((entry) => (
+              <li key={entry.id} className="py-3">
+                <p className="text-sm text-white">{entry.targetName} · <Badge>{entry.action}</Badge></p>
+                <p className="mt-1 text-xs text-slate-400">{entry.reason} · {entry.actor} · {formatDate(entry.createdAt)}</p>
               </li>
             ))}
           </ul>
         )}
       </PanelCard>
-      <p className="text-xs text-slate-500">
-        Los accesos a cada panel se controlan con los roles del servidor de Discord.
-      </p>
     </div>
+  );
+}
+
+function ModerationArea({ notify }: { notify: Notify }) {
+  const { profile, load, refresh } = useProfile(notify);
+  const { busy, run } = useRunner(notify);
+  const [reason, setReason] = useState("");
+
+  const applySanction = async () => {
+    if (!profile || reason.trim().length < 3) return;
+    const ok = await run(
+      () => panelFetch("/api/panel/admin/sanctions", {
+        method: "POST",
+        body: { nuip: profile.nuip, reason: reason.trim() },
+      }),
+      "Sanción aplicada y suspensión del portal activada.",
+    );
+    if (ok) {
+      setReason("");
+      await refresh();
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PanelCard title="Aplicar sanción">
+        <p className="mb-4 text-sm text-slate-400">
+          Aplica la sanción progresiva compartida con el bot y suspende el acceso al portal mientras esté activa.
+        </p>
+        <CitizenPicker onSelect={load} />
+        {profile && (
+          <div className="mt-4 space-y-4">
+            <ProfileCard profile={profile} />
+            <form onSubmit={(event) => { event.preventDefault(); void applySanction(); }} className="space-y-4">
+              <label className="block">
+                <span className="label">Motivo de la sanción</span>
+                <textarea required minLength={3} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} className="input min-h-24 resize-y" placeholder="Describe el motivo…" />
+              </label>
+              <p className="text-xs text-slate-500">Nivel progresivo: 10 min, 1 h, 6 h, 24 h y hasta 7 días.</p>
+              <button type="submit" disabled={busy || reason.trim().length < 3} className="btn-primary w-full">
+                {busy ? "Aplicando…" : "Aplicar sanción"}
+              </button>
+            </form>
+          </div>
+        )}
+      </PanelCard>
+      {profile && (
+        <PanelCard title="Historial de sanciones">
+          {(profile.sanciones ?? []).length === 0 ? <p className="text-sm text-slate-400">Sin sanciones.</p> : (
+            <ul className="max-h-96 divide-y divide-white/5 overflow-y-auto pr-1">
+              {(profile.sanciones ?? []).map((sanction) => (
+                <li key={sanction.id} className="py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge>{sanction.status}</Badge>
+                    <span className="text-xs text-slate-400">Nivel {sanction.nivel} · vence {formatDate(sanction.expiresAt)}</span>
+                  </div>
+                  <p className="mt-1.5 text-sm text-slate-200">{sanction.reason}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Aplicada por {sanction.mod} · {formatDate(sanction.createdAt)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PanelCard>
+      )}
+    </div>
+  );
+}
+
+function ActivityLog({ logs }: { logs: AuditEntry[] }) {
+  return (
+    <PanelCard title="Registro de actividad">
+      {logs.length === 0 ? <p className="text-sm text-slate-400">Sin actividad todavía.</p> : (
+        <ul className="max-h-96 divide-y divide-white/5 overflow-y-auto pr-1">
+          {logs.map((log) => (
+            <li key={log.id} className="py-3">
+              <p className="text-sm text-slate-200">
+                <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.65rem] text-butter-300">{log.accion}</span>
+                {log.detalle}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">{log.actor} · {formatDate(log.createdAt)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PanelCard>
   );
 }

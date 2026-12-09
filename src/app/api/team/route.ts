@@ -9,6 +9,8 @@ const TEAM_IDS = [
   "1424151377717891232", // Juan
   "1539408305930240061", // Kevin
   "908543532573282336", // Monti
+  "1252390180812488755", // Namd
+  "1445611358686023740",  // Andresitoww
 ];
 
 function defaultAvatar(id: string) {

@@ -194,6 +194,24 @@ model PersonnelAction {
   @@index([personnelId, createdAt])
 }
 
+model HumanResourcesAction {
+  id              String   @id @default(cuid())
+  targetId        String
+  targetName      String
+  action          String
+  previousRoleId  String?
+  previousRole    String?
+  newRoleId       String?
+  newRole         String?
+  reason          String
+  actor           String
+  actorId         String
+  createdAt       DateTime @default(now())
+
+  @@index([targetId, createdAt])
+  @@index([action, createdAt])
+}
+
 model PostulationSettings {
   branch    String   @id
   open      Boolean  @default(false)
