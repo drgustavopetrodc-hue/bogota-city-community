@@ -32,7 +32,16 @@ export type Citizen = {
   registros?: PanelRecord[];
   licencias?: PanelLicense[];
   vehiculos?: PanelVehicle[];
+  inventario?: InventoryItem[];
   casos?: PanelCase[];
+};
+
+export type InventoryItem = {
+  id: number;
+  nombre: string;
+  emoji: string;
+  descripcion: string;
+  cantidad: number;
 };
 
 export type CitizenForm = {
@@ -124,6 +133,14 @@ export type PanelVehicle = {
   modelo: string;
   color: string;
   estado: string;
+  createdAt?: string;
+  permisos?: VehiclePermit[];
+};
+export type VehiclePermit = {
+  id: string;
+  tipo: "SOAT" | "TECNOMECANICA";
+  validUntil: string;
+  createdAt: string;
 };
 export type PanelCase = {
   id: string;

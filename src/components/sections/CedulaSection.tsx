@@ -16,6 +16,9 @@ import AntecedentsSection from "./AntecedentsSection";
 import LicenseApplicationSection from "./LicenseApplicationSection";
 import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
 import SanctionsHistory from "./SanctionsHistory";
+import CitizenInventorySection from "./CitizenInventorySection";
+import CitizenVehiclesSection from "./CitizenVehiclesSection";
+import VehiclePermitSection from "./VehiclePermitSection";
 
 const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((value) => ({
   value,
@@ -38,23 +41,34 @@ type CiudadaniaProps = {
   generateNuip: () => void;
   registerCitizen: (event: FormEvent<HTMLFormElement>) => void;
   registerSecondCharacter: (event: FormEvent<HTMLFormElement>, code: string) => void;
+  purchaseVehicle: (catalogId: string, color: string) => Promise<boolean>;
+  purchaseVehiclePermit: (vehicleId: string, type: "SOAT" | "TECNOMECANICA") => Promise<boolean>;
   payFine: (recordId: string) => Promise<boolean>;
   sanciones: SanctionEntry[];
   notify: (type: "success" | "error", text: string) => void;
 };
 
-type Subsection = "cedula" | "antecedentes" | "tramites";
+type Subsection = "cedula" | "antecedentes" | "inventario" | "vehiculos" | "tramites";
+type Tramite = "licencia" | "denuncia" | "soat" | "tecnomecanica";
 
 export default function CedulaSection(props: CiudadaniaProps) {
   const [subsection, setSubsection] = useState<Subsection>("cedula");
+  const [tramite, setTramite] = useState<Tramite | null>(null);
   const suspended = props.sanciones.some((sanction) => sanction.status === "ACTIVA");
   const sections: { id: Subsection; label: string }[] = [
     { id: "cedula", label: "Cédula" },
     { id: "antecedentes", label: "Antecedentes" },
+    { id: "inventario", label: "Mi inventario" },
+    { id: "vehiculos", label: "Mis vehículos" },
     { id: "tramites", label: "Trámites" },
   ];
 
   if (!props.session) return <CedulaContent {...props} />;
+
+  const selectSection = (next: Subsection) => {
+    setSubsection(next);
+    if (next !== "tramites") setTramite(null);
+  };
 
   return (
     <div className="stagger space-y-6">
@@ -66,7 +80,7 @@ export default function CedulaSection(props: CiudadaniaProps) {
             type="button"
             role="tab"
             aria-selected={subsection === section.id}
-            onClick={() => setSubsection(section.id)}
+            onClick={() => selectSection(section.id)}
             className={`rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
               subsection === section.id ? "bg-butter-300 text-ink-950" : "text-slate-300 hover:bg-white/10"
             }`}
@@ -85,15 +99,94 @@ export default function CedulaSection(props: CiudadaniaProps) {
           payFine={props.payFine}
         />
       )}
+      {subsection === "inventario" && <CitizenInventorySection citizen={props.citizen} />}
+      {subsection === "vehiculos" && (
+        <CitizenVehiclesSection
+          citizen={props.citizen}
+          loading={props.loading}
+          purchaseVehicle={props.purchaseVehicle}
+        />
+      )}
       {subsection === "tramites" && (
-        <div className="space-y-6">
-          <LicenseApplicationSection
-            citizenExists={Boolean(props.citizen)}
-            suspended={suspended}
-            notify={props.notify}
-          />
-          <CitizenJudicialForms />
-        </div>
+        <TramitesSection
+          {...props}
+          suspended={suspended}
+          tramite={tramite}
+          setTramite={setTramite}
+        />
+      )}
+    </div>
+  );
+}
+
+function TramitesSection({
+  citizen,
+  loading,
+  suspended,
+  notify,
+  purchaseVehiclePermit,
+  tramite,
+  setTramite,
+}: CiudadaniaProps & {
+  suspended: boolean;
+  tramite: Tramite | null;
+  setTramite: (tramite: Tramite | null) => void;
+}) {
+  if (!tramite) {
+    const options: { id: Tramite; title: string; description: string }[] = [
+      { id: "licencia", title: "Registrar licencia", description: "Presenta el examen y envía la solicitud de licencia de conducción." },
+      { id: "denuncia", title: "Presentar denuncia", description: "Abre el formulario de denuncia para la Fiscalía." },
+      { id: "soat", title: "Comprar SOAT", description: "Compra o renueva el SOAT de uno de tus vehículos." },
+      { id: "tecnomecanica", title: "Comprar tecnomecánica", description: "Compra o renueva la revisión tecnomecánica de un vehículo." },
+    ];
+    return (
+      <div className="grid gap-4 sm:grid-cols-2">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => setTramite(option.id)}
+            className="glass p-5 text-left transition hover:border-butter-300/30 hover:bg-white/[0.06]"
+          >
+            <span className="block font-display text-lg font-semibold text-white">{option.title}</span>
+            <span className="mt-2 block text-sm leading-6 text-slate-400">{option.description}</span>
+            <span className="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-butter-300">
+              Abrir trámite →
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <button type="button" className="btn-ghost" onClick={() => setTramite(null)}>
+        ← Volver a trámites
+      </button>
+      {tramite === "licencia" && (
+        <LicenseApplicationSection
+          citizenExists={Boolean(citizen)}
+          suspended={suspended}
+          notify={notify}
+        />
+      )}
+      {tramite === "denuncia" && <CitizenJudicialForms />}
+      {tramite === "soat" && (
+        <VehiclePermitSection
+          citizen={citizen}
+          loading={loading}
+          type="SOAT"
+          purchasePermit={purchaseVehiclePermit}
+        />
+      )}
+      {tramite === "tecnomecanica" && (
+        <VehiclePermitSection
+          citizen={citizen}
+          loading={loading}
+          type="TECNOMECANICA"
+          purchasePermit={purchaseVehiclePermit}
+        />
       )}
     </div>
   );
@@ -173,7 +266,6 @@ function CedulaContent({
 
   if (citizen) {
     const licencias = citizen.licencias ?? [];
-    const vehiculos = citizen.vehiculos ?? [];
     const datos: [string, string][] = [
       ["NUIP", formatNuip(citizen.nuip)],
       ["Apellidos", citizen.apellidos],
@@ -272,31 +364,8 @@ function CedulaContent({
           </div>
         </div>
 
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <div className="space-y-6">
-            <PanelCard title="Vehículos">
-              {vehiculos.length === 0 ? (
-                <p className="text-sm text-slate-400">Sin vehículos registrados.</p>
-              ) : (
-                <ul className="divide-y divide-white/5">
-                  {vehiculos.map((car) => (
-                    <li key={car.id} className="flex items-center justify-between gap-3 py-3">
-                      <span className="min-w-0">
-                        <span className="block font-mono text-sm font-bold text-white">{car.placa}</span>
-                        <span className="block truncate text-xs text-slate-400">
-                          {car.marca} {car.modelo} · {car.color}
-                        </span>
-                      </span>
-                      <Badge>{car.estado}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </PanelCard>
-          </div>
-
-          {!hasSecondCharacter && (
-            <PanelCard title="Crear Personaje 2">
+        {!hasSecondCharacter && (
+          <PanelCard title="Crear Personaje 2">
               <p className="mb-4 text-sm text-slate-400">
                 Ingresa el código de un solo uso emitido por el bot con <code>/pj2 codigo</code>.
                 Este personaje tendrá su propia cédula, saldo y expediente.
@@ -338,9 +407,8 @@ function CedulaContent({
                   {loading ? "Creando…" : "Crear Personaje 2"}
                 </button>
               </form>
-            </PanelCard>
-          )}
-        </div>
+          </PanelCard>
+        )}
       </div>
     );
   }

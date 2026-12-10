@@ -4,6 +4,7 @@ import { useSession } from "next-auth/react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { createNuip, getExpeditionDate, initialForm, readResponse } from "@/lib/format";
+import { VEHICLE_PERMIT_PRICE, VEHICLE_REGISTRATION_FEE, getCatalogVehicle } from "@/lib/vehicle-catalog";
 import type { BankAction, Citizen, CitizenForm, Message, SanctionEntry } from "@/lib/types";
 
 /**
@@ -200,6 +201,62 @@ export function useCitizen() {
     }
   };
 
+  const purchaseVehicle = async (catalogId: string, color: string) => {
+    const vehicle = getCatalogVehicle(catalogId);
+    if (!vehicle) {
+      notify("error", "El vehículo seleccionado ya no está disponible.");
+      return false;
+    }
+    setLoading(true);
+    try {
+      const response = await fetch("/api/citizen/vehicles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ catalogId, color }),
+      });
+      const data = await readResponse(response);
+      if (!response.ok) throw new Error(data.error ?? "No se pudo comprar el vehículo.");
+      await refreshCitizen();
+      notify(
+        "success",
+        `${vehicle.name} comprado y registrado. Total: $${(vehicle.price + VEHICLE_REGISTRATION_FEE).toLocaleString("es-CO")} COP.`,
+      );
+      return true;
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudo comprar el vehículo.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const purchaseVehiclePermit = async (
+    vehicleId: string,
+    type: "SOAT" | "TECNOMECANICA",
+  ) => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/citizen/vehicles/permits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vehicleId, tipo: type }),
+      });
+      const data = await readResponse(response);
+      if (!response.ok) throw new Error(data.error ?? "No se pudo completar el trámite vehicular.");
+      await refreshCitizen();
+      notify(
+        "success",
+        `${type === "SOAT" ? "SOAT" : "Tecnomecánica"} comprada por $${VEHICLE_PERMIT_PRICE.toLocaleString("es-CO")} COP. Vigencia de un año.`,
+      );
+      return true;
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudo completar el trámite vehicular.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return {
     session,
     status,
@@ -218,5 +275,7 @@ export function useCitizen() {
     switchCharacter,
     operateBank,
     payFine,
+    purchaseVehicle,
+    purchaseVehiclePermit,
   };
 }

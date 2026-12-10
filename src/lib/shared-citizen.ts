@@ -122,7 +122,10 @@ const citizenRelations = {
   transacciones: { orderBy: { createdAt: "desc" as const }, take: 25 },
   registros: { orderBy: { createdAt: "desc" as const }, take: 50 },
   licencias: { orderBy: { createdAt: "desc" as const } },
-  vehiculos: { orderBy: { createdAt: "desc" as const } },
+  vehiculos: {
+    orderBy: { createdAt: "desc" as const },
+    include: { permisos: { orderBy: { validUntil: "desc" as const } } },
+  },
   casos: { orderBy: { createdAt: "desc" as const }, take: 20 },
 };
 
@@ -268,8 +271,21 @@ export async function syncSharedCitizen(
     expires.setUTCFullYear(expires.getUTCFullYear() + 10);
     return expires.getTime();
   })();
+  const inventory = await tx.$queryRaw<Array<{
+    id: number;
+    nombre: string;
+    emoji: string;
+    descripcion: string;
+    cantidad: number;
+  }>>(Prisma.sql`SELECT i.id, i.nombre, i.emoji, i.descripcion, v.cantidad
+    FROM inventario v
+    INNER JOIN items i ON i.id = v.item_id AND i.guild = v.guild
+    WHERE v.guild = ${guild} AND v.user = ${characterKey} AND v.cantidad > 0
+    ORDER BY i.nombre`);
+
   return {
     ...syncedCitizen,
     fechaExpiracion: new Date(Number(expirationTimestamp)).toISOString().slice(0, 10),
+    inventario: inventory,
   };
 }

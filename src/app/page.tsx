@@ -70,6 +70,8 @@ function PortalContent() {
             generateNuip={portal.generateNuip}
             registerCitizen={portal.registerCitizen}
             registerSecondCharacter={portal.registerSecondCharacter}
+            purchaseVehicle={portal.purchaseVehicle}
+            purchaseVehiclePermit={portal.purchaseVehiclePermit}
             payFine={portal.payFine}
             sanciones={portal.sanciones}
             notify={portal.notify}

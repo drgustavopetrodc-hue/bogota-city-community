@@ -97,6 +97,18 @@ model Vehicle {
   estado    String   @default("ACTIVO") // ACTIVO | INMOVILIZADO | BAJA
   emisor    String
   createdAt DateTime @default(now())
+  permisos  VehiclePermit[]
+}
+
+model VehiclePermit {
+  id         String   @id @default(cuid())
+  vehicleId  String
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  tipo       String
+  validUntil DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([vehicleId, tipo])
 }
 
 model CourtCase {
