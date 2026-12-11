@@ -114,6 +114,7 @@ const groups: Array<{ category: string; vehicles: Array<[string, number]> }> = [
       ["Chevlon L/15 Side Step (1981)", 115_000_000],
       ["Chevlon L/35 Extended (1981)", 120_000_000],
       ["Bullhorn Foreman (1988)", 120_000_000],
+      ["Bullhorn Prancer Hot Rod (1969)", 100_000_000],
       ["Vellfire Runabout (1984)", 130_000_000],
       ["Chevlon Inferno (1981)", 140_000_000],
       ["Sentinel Platinum (1968)", 140_000_000],
