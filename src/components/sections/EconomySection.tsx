@@ -4,8 +4,10 @@ import { signIn } from "next-auth/react";
 import type { Session } from "next-auth";
 import { useState } from "react";
 import { money } from "@/lib/format";
-import type { BankAction, Citizen, Tab } from "@/lib/types";
+import { formatDate } from "@/lib/panelApi";
+import type { BankAction, Citizen, Tab, VehicleInvoice } from "@/lib/types";
 import { ArrowDownIcon, ArrowUpRightIcon, DiscordIcon, IdIcon, WalletIcon } from "../icons";
+import { Badge } from "../panels/shared";
 import { EmptyState, FormField, SectionHeading } from "../ui";
 
 const ACTIONS: { id: BankAction; label: string; hint: string; needsDestination: boolean }[] = [
@@ -17,19 +19,24 @@ const ACTIONS: { id: BankAction; label: string; hint: string; needsDestination: 
 export default function EconomySection({
   session,
   citizen,
+  invoices,
   loading,
   operateBank,
+  payInvoice,
   onTab,
 }: {
   session: Session | null;
   citizen: Citizen | null;
+  invoices: VehicleInvoice[];
   loading: boolean;
   operateBank: (
     action: BankAction,
     payload: { destinoNuip: string; monto: number; concepto: string },
   ) => Promise<boolean>;
+  payInvoice: (invoiceId: string) => Promise<boolean>;
   onTab: (tab: Tab) => void;
 }) {
+  const [subsection, setSubsection] = useState<"banco" | "facturas">("banco");
   const [action, setAction] = useState<BankAction>("transferir");
   const [destinationNuip, setDestinationNuip] = useState("");
   const [amount, setAmount] = useState("");
@@ -101,6 +108,27 @@ export default function EconomySection({
         <Balance label="Multas judiciales" value={citizen.multas} danger={citizen.multas > 0} />
       </div>
 
+      <div role="tablist" aria-label="Subsecciones de Economía" className="flex flex-wrap gap-1 rounded-xl bg-black/25 p-1 sm:inline-flex">
+        {([
+          { id: "banco", label: "Operaciones bancarias" },
+          { id: "facturas", label: `Facturas${invoices.length ? ` (${invoices.length})` : ""}` },
+        ] as const).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={subsection === item.id}
+            onClick={() => setSubsection(item.id)}
+            className={`rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+              subsection === item.id ? "bg-butter-300 text-ink-950" : "text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {subsection === "banco" && (
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <form
           className="glass space-y-5 p-5 sm:p-6"
@@ -198,6 +226,52 @@ export default function EconomySection({
           )}
         </div>
       </div>
+      )}
+
+      {subsection === "facturas" && (
+        <section className="glass space-y-4 p-5 sm:p-6">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-white">Facturas pendientes</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Paga el SOAT o la tecnomecánica antes de su vencimiento. Cada pago renueva el permiso por 15 días.
+            </p>
+          </div>
+          {invoices.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-slate-400">
+              No tienes facturas pendientes.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {invoices.map((invoice) => (
+                <li key={invoice.id} className="glass-soft flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold text-white">
+                        {invoice.tipo === "SOAT" ? "SOAT" : "Tecnomecánica"} · {invoice.vehicle.placa}
+                      </h3>
+                      <Badge>PENDIENTE</Badge>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-400">
+                      {invoice.vehicle.marca} {invoice.vehicle.modelo} · vence {formatDate(invoice.validUntil)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Factura #{invoice.id.slice(0, 8).toUpperCase()}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void payInvoice(invoice.id)}
+                    className="btn-primary shrink-0"
+                  >
+                    {loading ? "Procesando…" : `Pagar $${money.format(invoice.amount)} COP`}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }

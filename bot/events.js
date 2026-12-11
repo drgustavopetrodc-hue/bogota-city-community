@@ -1,4 +1,5 @@
 const { Events } = require('discord.js');
+const { randomUUID } = require('crypto');
 const { db, cfg } = require('./db');
 const { esStaff } = require('./permisos');
 const { C, emb, tarjeta, log, aplicarEstado, dm, dmEmbed, enlace } = require('./utils');
@@ -7,6 +8,111 @@ const intake = require('./lib/intake');
 const backup = require('./lib/backup');
 const logger = require('./lib/log');
 const seg = require('./lib/seguridad');   // anti-nuke, anti-raid, anti-bots, anti-spam, anti-toxicidad (+ restauración)
+const PERMIT_REMINDER_INTERVAL = 30 * 60 * 1000;
+const PERMIT_REMINDER_WINDOW = 24 * 60 * 60 * 1000;
+const VEHICLE_PERMIT_PRICE = 1200000;
+const warnedPermitDms = new Set();
+
+function programarAvisosPermisos(client, guild) {
+  let running = false;
+  const revisar = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const now = Date.now();
+      const duePermits = db.prepare(`SELECT p.id AS permitId, p.tipo, p.validUntil,
+        c.id AS citizenId, c.discordId, v.placa, v.marca, v.modelo
+        FROM "VehiclePermit" p
+        INNER JOIN Vehicle v ON v.id=p.vehicleId
+        INNER JOIN Citizen c ON c.id=v.citizenId
+        WHERE p.validUntil > ? AND p.validUntil <= ?
+        ORDER BY c.discordId, p.validUntil`).all(now, now + PERMIT_REMINDER_WINDOW);
+      const createInvoice = db.prepare(`INSERT INTO "VehiclePermitInvoice"
+        (id, vehiclePermitId, citizenId, tipo, amount, validUntil, status, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, 'PENDIENTE', ?)
+        ON CONFLICT(vehiclePermitId, validUntil) DO NOTHING`);
+      const getInvoice = db.prepare(`SELECT id, status FROM "VehiclePermitInvoice"
+        WHERE vehiclePermitId=? AND validUntil=?`);
+      const getReminder = db.prepare('SELECT valid_until FROM permit_reminders WHERE permit_id=?');
+      const grouped = new Map();
+
+      for (const permit of duePermits) {
+        const validUntil = Number(permit.validUntil);
+        if (!Number.isFinite(validUntil)) continue;
+        createInvoice.run(
+          randomUUID(),
+          permit.permitId,
+          permit.citizenId,
+          permit.tipo,
+          VEHICLE_PERMIT_PRICE,
+          validUntil,
+          now,
+        );
+        const invoice = getInvoice.get(permit.permitId, validUntil);
+        if (!invoice || invoice.status !== 'PENDIENTE') continue;
+        const reminder = getReminder.get(permit.permitId);
+        if (reminder && Number(reminder.valid_until) === validUntil) continue;
+
+        const discordId = permit.discordId.replace(/:2$/, '');
+        const permits = grouped.get(discordId) || [];
+        permits.push({ ...permit, invoiceId: invoice.id, validUntil });
+        grouped.set(discordId, permits);
+      }
+
+      const saveReminder = db.prepare(`INSERT INTO permit_reminders (permit_id, valid_until, notified_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(permit_id) DO UPDATE SET
+          valid_until=excluded.valid_until, notified_at=excluded.notified_at`);
+
+      for (const [discordId, permits] of grouped) {
+        const user = await client.users.fetch(discordId).catch(() => null);
+        if (!user) {
+          if (!warnedPermitDms.has(discordId)) {
+            warnedPermitDms.add(discordId);
+            logger.warn(`No se pudo enviar la factura de permisos por vencer a Discord ${discordId}.`);
+          }
+          continue;
+        }
+
+        for (let offset = 0; offset < permits.length; offset += 20) {
+          const batch = permits.slice(offset, offset + 20);
+          const invoice = dmEmbed(
+            guild,
+            C.warn,
+            '🧾 Factura preventiva · permisos por vencer',
+            'Estos permisos vencen dentro de las próximas 24 horas. Puedes renovarlos desde el portal, en Ciudadanía → Trámites.',
+          ).addFields(
+            ...batch.map((permit) => ({
+              name: `Factura #${permit.invoiceId.slice(0, 8)} · ${permit.tipo === 'SOAT' ? 'SOAT' : 'Tecnomecánica'} · ${permit.placa}`,
+              value: `${permit.marca} ${permit.modelo} · ${permit.discordId.endsWith(':2') ? 'Personaje 2' : 'Personaje 1'}\nVence <t:${Math.floor(permit.validUntil / 1000)}:F>\nValor: $${VEHICLE_PERMIT_PRICE.toLocaleString('es-CO')} COP`,
+            })),
+            {
+              name: 'Total de esta factura',
+              value: `$${(batch.length * VEHICLE_PERMIT_PRICE).toLocaleString('es-CO')} COP`,
+            },
+          );
+          if (!(await dm(user, invoice))) {
+            if (!warnedPermitDms.has(discordId)) {
+              warnedPermitDms.add(discordId);
+              logger.warn(`Discord no aceptó la factura de permisos por vencer para ${discordId}; se reintentará.`);
+            }
+            break;
+          }
+          for (const permit of batch) {
+            saveReminder.run(permit.permitId, permit.validUntil, Date.now());
+          }
+        }
+      }
+    } catch (error) {
+      logger.error('No se pudieron revisar los permisos vehiculares por vencer:', error);
+    } finally {
+      running = false;
+    }
+  };
+
+  void revisar();
+  setInterval(() => void revisar(), PERMIT_REMINDER_INTERVAL);
+}
 
 // DM a quien el staff etiqueta dentro de su ticket/soporte ("cada vez que los llaman")
 const dmCool = new Map();
@@ -33,6 +139,9 @@ module.exports = (client) => {
     backup.iniciar();
     require('./lib/llm').calentar();
     setTimeout(() => iaMod.verificarInicio(client), 6000);
+    const sharedGuildId = process.env.DISCORD_GUILD_ID || process.env.GUILD_ID;
+    const sharedGuild = sharedGuildId && client.guilds.cache.get(sharedGuildId);
+    if (sharedGuild) programarAvisosPermisos(client, sharedGuild);
     for (const g of client.guilds.cache.values()) await aplicarEstado(client, g);
     setInterval(async () => {
       const vencidos = db.prepare('SELECT * FROM arrests WHERE active=1 AND until<=?').all(Date.now());

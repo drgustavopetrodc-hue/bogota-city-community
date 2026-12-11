@@ -145,6 +145,12 @@ permiten volver a solicitar. Al iniciar, `npm start` sincroniza el esquema
 Prisma con la base existente; conserva el archivo SQLite para mantener los
 datos actuales.
 
+El SOAT y la tecnomecánica tienen una vigencia de 15 días. Cuando falten 24
+horas para vencer, el bot genera una factura y envía el aviso por mensaje
+privado; la factura también aparece en **Economía → Facturas** y puede pagarse
+desde ahí. El arranque combinado ejecuta `prisma db push` antes de iniciar el
+bot y el portal para que la tabla de facturas esté disponible.
+
 1. Despliega este repositorio como una aplicación **Node.js** con Node.js 22.13
    o posterior. Instala las dependencias (`npm install`) y construye el portal
    (`npm run build`) antes de iniciar. Usa `npm start` como comando de inicio.

@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { hasActiveSanction } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
-import { VEHICLE_PERMIT_PRICE } from "@/lib/vehicle-catalog";
+import { VEHICLE_PERMIT_PRICE, VEHICLE_PERMIT_VALIDITY_DAYS } from "@/lib/vehicle-catalog";
 
 type PermitType = "SOAT" | "TECNOMECANICA";
 
@@ -18,9 +18,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function oneYearAfter(date: Date) {
+function permitExpiryAfter(date: Date) {
   const expiration = new Date(date);
-  expiration.setUTCFullYear(expiration.getUTCFullYear() + 1);
+  expiration.setUTCDate(expiration.getUTCDate() + VEHICLE_PERMIT_VALIDITY_DAYS);
   return expiration;
 }
 
@@ -78,8 +78,18 @@ export async function POST(request: Request) {
       const existing = await tx.vehiclePermit.findUnique({
         where: { vehicleId_tipo: { vehicleId: vehicle.id, tipo } },
       });
+      if (existing) {
+        await tx.vehiclePermitInvoice.updateMany({
+          where: {
+            vehiclePermitId: existing.id,
+            validUntil: existing.validUntil,
+            status: "PENDIENTE",
+          },
+          data: { status: "PAGADA", paidAt: now },
+        });
+      }
       const currentValidUntil = existing && existing.validUntil > now ? existing.validUntil : now;
-      const validUntil = oneYearAfter(currentValidUntil);
+      const validUntil = permitExpiryAfter(currentValidUntil);
       const updatedPermit = await tx.vehiclePermit.upsert({
         where: { vehicleId_tipo: { vehicleId: vehicle.id, tipo } },
         create: { vehicleId: vehicle.id, tipo, validUntil },

@@ -300,12 +300,10 @@ export async function POST(request: Request) {
         }
       }
 
-      const accounts = characterSlot === 1
-        ? await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
-            Prisma.sql`SELECT cash, bank FROM eco
-              WHERE guild = ${guildId} AND user = ${characterKey} LIMIT 1`,
-          )
-        : [];
+      const accounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
+        Prisma.sql`SELECT cash, bank FROM eco
+          WHERE guild = ${guildId} AND user = ${characterKey} LIMIT 1`,
+      );
       const account = accounts[0] ?? null;
       const cash = account?.cash ?? (characterSlot === 1 ? 850_000 : 0);
       const bank = account?.bank ?? (characterSlot === 1 ? 4_250_000 : 0);
@@ -349,7 +347,8 @@ export async function POST(request: Request) {
 
       if (!account) {
         await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
-          VALUES (${guildId}, ${characterKey}, ${cash}, ${bank})`);
+          VALUES (${guildId}, ${characterKey}, ${cash}, ${bank})
+          ON CONFLICT(guild, user) DO NOTHING`);
       }
       await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
         (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,

@@ -177,3 +177,4 @@ export function getCatalogVehicle(id: string) {
 
 export const VEHICLE_REGISTRATION_FEE = 600_000;
 export const VEHICLE_PERMIT_PRICE = 1_200_000;
+export const VEHICLE_PERMIT_VALIDITY_DAYS = 15;

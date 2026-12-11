@@ -6,9 +6,8 @@ import { toPng } from "html-to-image";
 import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { formatCardDate, formatExpedition, formatExpiry, formatNuip, formatPlace } from "@/lib/format";
-import { formatDate } from "@/lib/panelApi";
 import type { Citizen, CitizenForm, SanctionEntry } from "@/lib/types";
-import { Badge, PanelCard } from "../panels/shared";
+import { PanelCard } from "../panels/shared";
 import CitizenCard from "../CitizenCard";
 import { CheckIcon, DiscordIcon, DownloadIcon, IdIcon, RefreshIcon } from "../icons";
 import { EmptyState, FormField, SectionHeading, SelectField } from "../ui";
@@ -265,7 +264,6 @@ function CedulaContent({
   }
 
   if (citizen) {
-    const licencias = citizen.licencias ?? [];
     const datos: [string, string][] = [
       ["NUIP", formatNuip(citizen.nuip)],
       ["Apellidos", citizen.apellidos],
@@ -308,7 +306,7 @@ function CedulaContent({
           </div>
         )}
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_21rem_18rem]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="glass w-full space-y-5 p-4 sm:p-6">
             <p className="flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-300">
               <CheckIcon className="shrink-0 text-lg" />
@@ -336,32 +334,6 @@ function CedulaContent({
             </dl>
           </aside>
 
-          <div className="lg:col-span-2 xl:col-span-1">
-            <PanelCard title="Licencias y permisos">
-              <p className="mb-3 text-xs text-slate-400">
-                Permisos de conducción asociados a esta cédula.
-              </p>
-              {licencias.length === 0 ? (
-                <p className="text-sm text-slate-400">No hay licencias o permisos registrados.</p>
-              ) : (
-                <ul className="divide-y divide-white/5">
-                  {licencias.map((license) => (
-                    <li key={license.id} className="flex items-center justify-between gap-3 py-3">
-                      <span>
-                        <span className="block font-mono text-base font-bold text-butter-300">
-                          {license.categoria}
-                        </span>
-                        <span className="mt-1 block text-xs text-slate-500">
-                          Emitida {formatDate(license.createdAt)}
-                        </span>
-                      </span>
-                      <Badge>{license.estado}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </PanelCard>
-          </div>
         </div>
 
         {!hasSecondCharacter && (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { money } from "@/lib/format";
 import { formatDate } from "@/lib/panelApi";
+import { VEHICLE_PERMIT_VALIDITY_DAYS, VEHICLE_PERMIT_PRICE } from "@/lib/vehicle-catalog";
 import type { Citizen } from "@/lib/types";
 import { Badge, PanelCard } from "../panels/shared";
 
@@ -58,7 +59,9 @@ export default function VehiclePermitSection({
                   {valid ? "Vence" : "Venció"}: {formatDate(permit.validUntil)}
                 </p>
               )}
-              <p className="text-sm font-bold text-butter-300">$ {money.format(1_200_000)} COP · vigencia de un año</p>
+              <p className="text-sm font-bold text-butter-300">
+                $ {money.format(VEHICLE_PERMIT_PRICE)} COP · vigencia de {VEHICLE_PERMIT_VALIDITY_DAYS} días
+              </p>
               <button
                 type="button"
                 disabled={loading}

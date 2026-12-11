@@ -4,8 +4,13 @@ import { useSession } from "next-auth/react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { createNuip, getExpeditionDate, initialForm, readResponse } from "@/lib/format";
-import { VEHICLE_PERMIT_PRICE, VEHICLE_REGISTRATION_FEE, getCatalogVehicle } from "@/lib/vehicle-catalog";
-import type { BankAction, Citizen, CitizenForm, Message, SanctionEntry } from "@/lib/types";
+import {
+  VEHICLE_PERMIT_PRICE,
+  VEHICLE_PERMIT_VALIDITY_DAYS,
+  VEHICLE_REGISTRATION_FEE,
+  getCatalogVehicle,
+} from "@/lib/vehicle-catalog";
+import type { BankAction, Citizen, CitizenForm, Message, SanctionEntry, VehicleInvoice } from "@/lib/types";
 
 /**
  * Toda la lógica de datos del portal: sesión, registro de cédula,
@@ -14,6 +19,7 @@ import type { BankAction, Citizen, CitizenForm, Message, SanctionEntry } from "@
 export function useCitizen() {
   const { data: session, status } = useSession();
   const [citizen, setCitizen] = useState<Citizen | null>(null);
+  const [invoices, setInvoices] = useState<VehicleInvoice[]>([]);
   const [sanciones, setSanciones] = useState<SanctionEntry[]>([]);
   const [activeCharacter, setActiveCharacter] = useState<1 | 2>(1);
   const [hasSecondCharacter, setHasSecondCharacter] = useState(false);
@@ -52,9 +58,25 @@ export function useCitizen() {
     }
   }, [notify]);
 
+  const refreshInvoices = useCallback(async (showError = false) => {
+    try {
+      const response = await fetch("/api/economy/invoices", { cache: "no-store" });
+      const data = await readResponse(response);
+      if (!response.ok) throw new Error(data.error ?? "No se pudieron cargar las facturas.");
+      setInvoices(data.invoices ?? []);
+    } catch (error) {
+      if (showError) {
+        notify("error", error instanceof Error ? error.message : "No se pudieron cargar las facturas.");
+      } else {
+        console.warn("No se pudieron actualizar las facturas:", error);
+      }
+    }
+  }, [notify]);
+
   useEffect(() => {
     if (status !== "authenticated") {
       setCitizen(null);
+      setInvoices([]);
       setSanciones([]);
       setActiveCharacter(1);
       setHasSecondCharacter(false);
@@ -62,14 +84,21 @@ export function useCitizen() {
     }
 
     void refreshCitizen(true);
-    const interval = window.setInterval(() => void refreshCitizen(), 15_000);
-    const onFocus = () => void refreshCitizen();
+    void refreshInvoices(true);
+    const interval = window.setInterval(() => {
+      void refreshCitizen();
+      void refreshInvoices();
+    }, 15_000);
+    const onFocus = () => {
+      void refreshCitizen();
+      void refreshInvoices();
+    };
     window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [status, refreshCitizen]);
+  }, [status, refreshCitizen, refreshInvoices]);
 
   const updateForm = (field: keyof CitizenForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -201,6 +230,27 @@ export function useCitizen() {
     }
   };
 
+  const payInvoice = async (invoiceId: string) => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/economy/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoiceId }),
+      });
+      const data = await readResponse(response);
+      if (!response.ok) throw new Error(data.error ?? "No se pudo pagar la factura.");
+      await Promise.all([refreshCitizen(), refreshInvoices()]);
+      notify("success", "Factura pagada. El permiso vehicular fue renovado por 15 días.");
+      return true;
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Error al pagar la factura.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const purchaseVehicle = async (catalogId: string, color: string) => {
     const vehicle = getCatalogVehicle(catalogId);
     if (!vehicle) {
@@ -246,7 +296,7 @@ export function useCitizen() {
       await refreshCitizen();
       notify(
         "success",
-        `${type === "SOAT" ? "SOAT" : "Tecnomecánica"} comprada por $${VEHICLE_PERMIT_PRICE.toLocaleString("es-CO")} COP. Vigencia de un año.`,
+        `${type === "SOAT" ? "SOAT" : "Tecnomecánica"} comprada por $${VEHICLE_PERMIT_PRICE.toLocaleString("es-CO")} COP. Vigencia de ${VEHICLE_PERMIT_VALIDITY_DAYS} días.`,
       );
       return true;
     } catch (error) {
@@ -261,6 +311,7 @@ export function useCitizen() {
     session,
     status,
     citizen,
+    invoices,
     sanciones,
     activeCharacter,
     hasSecondCharacter,
@@ -275,6 +326,7 @@ export function useCitizen() {
     switchCharacter,
     operateBank,
     payFine,
+    payInvoice,
     purchaseVehicle,
     purchaseVehiclePermit,
   };

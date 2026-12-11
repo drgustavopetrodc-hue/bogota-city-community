@@ -10,6 +10,19 @@ export type Transaction = {
   createdAt: string;
 };
 
+export type VehicleInvoice = {
+  id: string;
+  tipo: "SOAT" | "TECNOMECANICA";
+  amount: number;
+  validUntil: string;
+  createdAt: string;
+  vehicle: {
+    placa: string;
+    marca: string;
+    modelo: string;
+  };
+};
+
 export type Citizen = {
   nuip: string;
   nombres: string;
@@ -59,6 +72,7 @@ export type CitizenForm = {
 
 export type ApiResponse = {
   citizen?: Citizen;
+  invoices?: VehicleInvoice[];
   sanciones?: SanctionEntry[];
   activeCharacter?: 1 | 2;
   hasSecondCharacter?: boolean;

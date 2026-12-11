@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS cedulas(guild TEXT, user TEXT, nombres TEXT, apellido
 CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY AUTOINCREMENT, guild TEXT, nombre TEXT, emoji TEXT DEFAULT '', descripcion TEXT DEFAULT '', precio INTEGER DEFAULT 0, usable INTEGER DEFAULT 0, uso TEXT DEFAULT '', activo INTEGER DEFAULT 1, fecha INTEGER, stock INTEGER, vendidos INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS inventario(guild TEXT, user TEXT, item_id INTEGER, cantidad INTEGER DEFAULT 0, PRIMARY KEY(guild,user,item_id));
 CREATE TABLE IF NOT EXISTS compras(id INTEGER PRIMARY KEY AUTOINCREMENT, guild TEXT, user TEXT, item_id INTEGER, nombre TEXT, cantidad INTEGER, total INTEGER, fecha INTEGER);
+CREATE TABLE IF NOT EXISTS permit_reminders(permit_id TEXT PRIMARY KEY, valid_until INTEGER NOT NULL, notified_at INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_items_nombre ON items(guild, lower(nombre)) WHERE activo=1;
 CREATE INDEX IF NOT EXISTS ix_compras_user ON compras(guild, user);
 CREATE TABLE IF NOT EXISTS ia_conocimiento(id INTEGER PRIMARY KEY AUTOINCREMENT, guild TEXT, texto TEXT, autor TEXT, fecha INTEGER);

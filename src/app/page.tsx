@@ -81,8 +81,10 @@ function PortalContent() {
           <EconomySection
             session={portal.session}
             citizen={portal.citizen}
+            invoices={portal.invoices}
             loading={portal.loading}
             operateBank={portal.operateBank}
+            payInvoice={portal.payInvoice}
             onTab={changeTab}
           />
         )}

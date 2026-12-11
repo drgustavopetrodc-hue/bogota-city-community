@@ -32,6 +32,7 @@ model Citizen {
   licencias       License[]
   solicitudesLicencia LicenseApplication[]
   vehiculos       Vehicle[]
+  facturasVehiculares VehiclePermitInvoice[]
   casos           CourtCase[]
   denuncias       JudicialComplaint[]
 }
@@ -107,8 +108,26 @@ model VehiclePermit {
   tipo       String
   validUntil DateTime
   createdAt DateTime @default(now())
+  facturas   VehiclePermitInvoice[]
 
   @@unique([vehicleId, tipo])
+}
+
+model VehiclePermitInvoice {
+  id              String       @id @default(cuid())
+  vehiclePermitId String
+  vehiclePermit   VehiclePermit @relation(fields: [vehiclePermitId], references: [id], onDelete: Cascade)
+  citizenId       String
+  citizen         Citizen      @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  tipo            String
+  amount          Int
+  validUntil      DateTime
+  status          String       @default("PENDIENTE")
+  createdAt       DateTime     @default(now())
+  paidAt          DateTime?
+
+  @@unique([vehiclePermitId, validUntil])
+  @@index([citizenId, status])
 }
 
 model CourtCase {
