@@ -12,7 +12,7 @@
 // milisegundos, se castiga y se restaura. Para que funcione bien: rol del bot con Administrador y por encima de los demás roles.
 const { Events, AuditLogEvent, ChannelType, OverwriteType, PermissionFlagsBits: P } = require('discord.js');
 const { db, cfg } = require('../db');
-const { SUPER, esStaff } = require('../permisos');
+const { esDueno, esStaff } = require('../permisos');
 const { C, tarjeta, kv, log: logCanal } = require('../utils');
 const tox = require('./toxicidad');
 const logger = require('./log');
@@ -30,7 +30,7 @@ const MODULOS = {
 const on = (g, mod) => cfg.get(g, `seg_${mod}`, '1') === '1';
 const num = (g, k, d) => { const v = cfg.get(g, `seg_${k}`); const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) ? n : d; };
 const lista = (g, k) => (cfg.get(g, k, '') || '').split(',').map((s) => s.trim()).filter(Boolean);
-const confiable = (guild, id) => id === client.user.id || id === SUPER || id === guild.ownerId || lista(guild.id, 'seg_whitelist').includes(id) || lista(guild.id, 'seg_bots_ok').includes(id);
+const confiable = (guild, id) => id === client.user.id || esDueno(guild, id) || lista(guild.id, 'seg_whitelist').includes(id) || lista(guild.id, 'seg_bots_ok').includes(id);
 const esTicket = (id) => !!db.prepare("SELECT 1 FROM tickets WHERE (channel=? OR vc=?) AND status!='closed'").get(id, id);
 const nombreTag = (u) => (u ? `**${String(u.tag || u.username || u.id).replace(/[*_`~|]/g, '')}** (\`${u.id}\`)` : 'desconocido');
 

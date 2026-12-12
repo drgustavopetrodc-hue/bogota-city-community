@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits: P } = require('discord.js');
 const { cfg } = require('../db');
-const { esAdmin, esSuper } = require('../permisos');
+const { esAdmin, esDueno } = require('../permisos');
 const { C, EPH, emb, tarjeta, kv, R, tsr } = require('../utils');
 const seg = require('../lib/seguridad');
 const log = require('../lib/log');
@@ -48,16 +48,17 @@ const data = new SlashCommandBuilder().setName('seguridad').setDescription('🔐
   .addSubcommand((s) => s.setName('calma').setDescription('Terminar el pánico: desactiva el raid y desbloquea los canales'));
 
 const SOLO_DUENO = new Set(['modulo', 'whitelist', 'bot', 'umbral', 'castigo', 'raid-config', 'toxicidad', 'perdonar']);
-const esDueno = (i) => esSuper(i.user) || i.guild.ownerId === i.user.id;
 const editarLista = (g, clave, accion, valor) => {
   const l = new Set(seg.lista(g, clave)); if (accion === 'add') l.add(valor); else l.delete(valor);
   cfg.set(g, clave, [...l].join(',')); return [...l];
 };
 
 async function execute(i) {
-  if (!esAdmin(i.member)) return R.deny(i, '⛔ Solo administradores.');
+  if (!esAdmin(i.member) && !esDueno(i.guild, i.user)) {
+    return R.deny(i, '⛔ Solo administradores.');
+  }
   const g = i.guild, sub = i.options.getSubcommand();
-  if (SOLO_DUENO.has(sub) && !esDueno(i)) return R.deny(i, '🔒 Este ajuste solo lo puede hacer el **dueño del servidor**. (Así, si le roban la cuenta a un admin, no puede apagar la seguridad.)');
+  if (SOLO_DUENO.has(sub) && !esDueno(g, i.user)) return R.deny(i, '🔒 Este ajuste solo lo puede hacer el **dueño del servidor**. (Así, si le roban la cuenta a un admin, no puede apagar la seguridad.)');
 
   if (sub === 'estado') {
     const me = g.members.me, raid = seg.estadoRaid(g.id), snap = seg.infoSnapshot(g.id), bloq = !!cfg.get(g.id, 'lockdown_ids');

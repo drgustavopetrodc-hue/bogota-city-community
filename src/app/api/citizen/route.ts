@@ -300,13 +300,19 @@ export async function POST(request: Request) {
         }
       }
 
+      const initialCash = characterSlot === 1 ? 850_000 : 0;
+      const initialBank = characterSlot === 1 ? 4_250_000 : 0;
+      await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
+        VALUES (${guildId}, ${characterKey}, ${initialCash}, ${initialBank})
+        ON CONFLICT(guild, user) DO NOTHING`);
       const accounts = await tx.$queryRaw<Array<{ cash: number; bank: number }>>(
         Prisma.sql`SELECT cash, bank FROM eco
           WHERE guild = ${guildId} AND user = ${characterKey} LIMIT 1`,
       );
-      const account = accounts[0] ?? null;
-      const cash = account?.cash ?? (characterSlot === 1 ? 850_000 : 0);
-      const bank = account?.bank ?? (characterSlot === 1 ? 4_250_000 : 0);
+      const account = accounts[0];
+      if (!account) throw new RegistrationError("No se pudo preparar la cuenta del personaje.", 409);
+      const cash = account.cash;
+      const bank = account.bank;
       const nombres = input.nombres.toLocaleUpperCase("es-CO");
       const apellidos = input.apellidos.toLocaleUpperCase("es-CO");
       const now = Date.now();
@@ -345,11 +351,6 @@ export async function POST(request: Request) {
         include: { transacciones: true },
       });
 
-      if (!account) {
-        await tx.$executeRaw(Prisma.sql`INSERT INTO eco (guild, user, cash, bank)
-          VALUES (${guildId}, ${characterKey}, ${cash}, ${bank})
-          ON CONFLICT(guild, user) DO NOTHING`);
-      }
       await tx.$executeRaw(Prisma.sql`INSERT INTO cedulas
         (guild, user, nombres, apellidos, nacimiento, lugar_nac, roblox_user, roblox_id,
          sexo, rh, estatura, nuip, expedida, expira, ciudad_exp)
