@@ -42,6 +42,11 @@ bot mediante SQLite.
 Abre `http://localhost:3000`. Las operaciones de registro y economia requieren
 una sesion valida de Discord y una base de datos configurada.
 
+El escritorio inicia vacío; el botón de Windows abre el menú flotante de
+aplicaciones. En **Configuración** puedes cambiar el fondo o desactivar las
+mariposas. El fondo personalizado se guarda localmente en el navegador; el
+predeterminado está en `public/images/desktop-default.png`.
+
 ## Estructura del código
 
 ```

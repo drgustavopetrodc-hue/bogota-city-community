@@ -14,6 +14,7 @@ import {
   HomeIcon,
   IdIcon,
   ShieldIcon,
+  SettingsIcon,
   StoreIcon,
   WalletIcon,
   WhatsAppIcon,
@@ -36,11 +37,12 @@ export const TABS: {
   { id: "concesionario", label: "Concesionario", Icon: CarIcon },
   { id: "inventario", label: "Mi inventario", Icon: ClipboardIcon },
   { id: "tramites", label: "Trámites", Icon: ClipboardIcon },
+  { id: "configuracion", label: "Configuración", Icon: SettingsIcon },
 ];
 
 type HeaderProps = {
   tabs: typeof TABS;
-  tab: Tab;
+  tab: Tab | null;
   onTab: (tab: Tab) => void;
   session: Session | null;
   status: "loading" | "authenticated" | "unauthenticated";

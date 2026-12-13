@@ -276,11 +276,13 @@ body {
 }
 
 .windows-workspace {
+  position: relative;
+  z-index: 1;
   display: grid;
   min-height: 0;
   flex: 1;
-  grid-template-columns: 102px minmax(0, 1fr);
-  gap: clamp(14px, 2.5vw, 32px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 }
 
 .windows-desktop-shortcuts {

@@ -10,7 +10,8 @@ export type Tab =
   | "tienda"
   | "concesionario"
   | "inventario"
-  | "tramites";
+  | "tramites"
+  | "configuracion";
 
 export type Message = { type: "success" | "error"; text: string };
 

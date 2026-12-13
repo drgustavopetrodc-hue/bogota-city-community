@@ -3,7 +3,7 @@
 import { SessionProvider } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { Header, MobileNav, TABS } from "@/components/Navigation";
-import { DesktopShortcuts, WindowsAppWindow, WindowsStartMenu } from "@/components/WindowsDesktop";
+import { WindowsAppWindow, WindowsStartMenu } from "@/components/WindowsDesktop";
 import CedulaSection from "@/components/sections/CedulaSection";
 import EconomySection from "@/components/sections/EconomySection";
 import HomeSection from "@/components/sections/HomeSection";
@@ -15,15 +15,22 @@ import CitizenInventorySection from "@/components/sections/CitizenInventorySecti
 import CitizenVehiclesSection from "@/components/sections/CitizenVehiclesSection";
 import VehiclePermitSection from "@/components/sections/VehiclePermitSection";
 import TramitesSection from "@/components/sections/TramitesSection";
+import DesktopSettingsSection, {
+  DEFAULT_DESKTOP_WALLPAPER,
+} from "@/components/sections/DesktopSettingsSection";
+import ButterflyBackground from "@/components/ButterflyBackground";
 import { Toast } from "@/components/ui";
 import { useCitizen } from "@/hooks/useCitizen";
 import { usePanelAccess } from "@/hooks/usePanelAccess";
 import type { Tab } from "@/lib/types";
 
 function PortalContent() {
-  const [tab, setTab] = useState<Tab>("inicio");
+  const [tab, setTab] = useState<Tab | null>(null);
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [windowExpanded, setWindowExpanded] = useState(false);
+  const [wallpaper, setWallpaper] = useState(DEFAULT_DESKTOP_WALLPAPER);
+  const [butterfliesEnabled, setButterfliesEnabled] = useState(true);
+  const [settingsReady, setSettingsReady] = useState(false);
   const portal = useCitizen();
   const { access } = usePanelAccess(portal.status === "authenticated");
   const suspended = portal.sanciones.some((sanction) => sanction.status === "ACTIVA");
@@ -33,12 +40,52 @@ function PortalContent() {
   });
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("bogota-city-desktop-settings");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (typeof parsed === "object" && parsed !== null) {
+          const settings = parsed as { wallpaper?: unknown; butterfliesEnabled?: unknown };
+          if (
+            typeof settings.wallpaper === "string" &&
+            (settings.wallpaper === DEFAULT_DESKTOP_WALLPAPER ||
+              /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.wallpaper))
+          ) {
+            setWallpaper(settings.wallpaper);
+          }
+          if (typeof settings.butterfliesEnabled === "boolean") {
+            setButterfliesEnabled(settings.butterfliesEnabled);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("No se pudieron cargar las preferencias del escritorio:", error);
+      portal.notify("error", "No se pudieron cargar las preferencias guardadas.");
+    } finally {
+      setSettingsReady(true);
+    }
+  }, [portal.notify]);
+
+  useEffect(() => {
+    if (!settingsReady) return;
+    try {
+      localStorage.setItem(
+        "bogota-city-desktop-settings",
+        JSON.stringify({ wallpaper, butterfliesEnabled }),
+      );
+    } catch (error) {
+      console.error("No se pudieron guardar las preferencias del escritorio:", error);
+      portal.notify("error", "No se pudieron guardar las preferencias; el almacenamiento del navegador está lleno.");
+    }
+  }, [settingsReady, wallpaper, butterfliesEnabled, portal.notify]);
+
+  useEffect(() => {
     if (tab === "economia" && suspended) {
       setTab("cedula");
     }
   }, [tab, suspended]);
 
-  const changeTab = (next: Tab) => {
+  const changeTab = (next: Tab | null) => {
     setTab(next);
     setStartMenuOpen(false);
     setWindowExpanded(false);
@@ -50,10 +97,19 @@ function PortalContent() {
     tab: id,
     description: `${label} de Bogota City`,
   }));
-  const activeApp = tabs.find((item) => item.id === tab) ?? TABS[0];
+  const activeApp = tab ? tabs.find((item) => item.id === tab) : null;
 
   return (
-    <main className="windows-shell">
+    <main
+      className="windows-shell"
+      style={{
+        backgroundImage: `linear-gradient(rgba(2, 8, 20, .14), rgba(2, 8, 20, .38)), url("${wallpaper}")`,
+        backgroundPosition: "center",
+        backgroundSize: "cover",
+        backgroundRepeat: "no-repeat",
+      }}
+    >
+      {butterfliesEnabled && <ButterflyBackground />}
       <Header
         tabs={tabs}
         tab={tab}
@@ -63,18 +119,16 @@ function PortalContent() {
         citizen={portal.citizen}
       />
 
+      <Toast message={portal.message} />
       <div className="windows-workspace">
-        <DesktopShortcuts tabs={desktopApps} onTab={changeTab} />
-        <WindowsAppWindow
+        {activeApp && (
+          <WindowsAppWindow
           title={activeApp.label}
           Icon={activeApp.Icon}
           expanded={windowExpanded}
           onToggleExpanded={() => setWindowExpanded((expanded) => !expanded)}
-          onClose={() => changeTab("inicio")}
+          onClose={() => changeTab(null)}
         >
-      <Toast message={portal.message} />
-
-      {/* key = reinicia la animación de entrada al cambiar de sección */}
       <div key={tab}>
         {tab === "inicio" && (
           <HomeSection
@@ -164,9 +218,18 @@ function PortalContent() {
         )}
         {tab === "inventario" && <CitizenInventorySection citizen={portal.citizen} />}
         {tab === "tramites" && <TramitesSection onTab={changeTab} />}
+        {tab === "configuracion" && (
+          <DesktopSettingsSection
+            wallpaper={wallpaper}
+            butterfliesEnabled={butterfliesEnabled}
+            onWallpaperChange={setWallpaper}
+            onButterfliesChange={setButterfliesEnabled}
+            onResetWallpaper={() => setWallpaper(DEFAULT_DESKTOP_WALLPAPER)}
+          />
+        )}
       </div>
-
-        </WindowsAppWindow>
+          </WindowsAppWindow>
+        )}
       </div>
 
       {startMenuOpen && (
