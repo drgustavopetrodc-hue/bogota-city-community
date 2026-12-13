@@ -65,8 +65,10 @@ export type Citizen = {
 
 export type ChatSummary = {
   id: string;
-  phoneNumber: string;
+  kind: "direct" | "group";
+  phoneNumber: string | null;
   name: string;
+  members?: string[];
   lastMessage: { body: string; createdAt: string; senderId: string } | null;
   updatedAt: string;
 };

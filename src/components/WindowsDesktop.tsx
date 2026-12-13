@@ -159,7 +159,8 @@ export function WindowsStartMenu({
         />
       </label>
       <div className="windows-start-heading">
-        <strong>Anclado</strong>
+        <strong className="windows-start-heading-desktop">Anclado</strong>
+        <strong className="windows-start-heading-mobile">Aplicaciones</strong>
         <span>Bogota City OS</span>
       </div>
       {filtered.length ? (

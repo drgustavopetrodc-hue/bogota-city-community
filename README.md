@@ -43,9 +43,37 @@ Abre `http://localhost:3000`. Las operaciones de registro y economia requieren
 una sesion valida de Discord y una base de datos configurada.
 
 El escritorio inicia vacío; el botón de Windows abre el menú flotante de
-aplicaciones. En **Configuración** puedes cambiar el fondo o desactivar las
-mariposas. El fondo personalizado se guarda localmente en el navegador; el
-predeterminado está en `public/images/desktop-default.png`.
+aplicaciones. Los accesos directos se muestran sobre el fondo. En
+**Configuración** puedes cambiar el fondo, activar o desactivar las mariposas y
+elegir qué aplicaciones fijar en la barra de tareas. Estas preferencias se
+guardan localmente en el navegador; el fondo predeterminado está en
+`public/images/desktop-default.png`.
+
+En pantallas de celular, el portal usa una cuadrícula de aplicaciones y una
+navegación inferior, con fondo azul y mariposas en lugar del fondo de escritorio
+predeterminado. También se puede elegir una imagen personalizada desde
+Configuración; esa preferencia permanece en el dispositivo y navegador actuales.
+
+## WhatsApp, grupos y llamadas
+
+WhatsApp admite conversaciones privadas, grupos de texto y llamadas de voz
+individuales. Los chats, participantes, notificaciones y señalización de llamadas
+se almacenan en la base de datos de Prisma compartida con el bot. Para recibir
+avisos con el navegador cerrado, configura HTTPS y genera claves VAPID:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Guarda las claves como `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en el entorno del
+hosting; configura `VAPID_SUBJECT` con un `mailto:` o URL de contacto real. Cada
+usuario debe permitir notificaciones en cada dispositivo. En iPhone, las
+notificaciones web requieren una versión compatible de iOS y agregar el sitio a
+la pantalla de inicio.
+
+Las llamadas usan WebRTC y un servidor STUN público. Algunas redes corporativas
+o móviles bloquean las conexiones directas y necesitan un servidor TURN; sin
+TURN, la llamada puede no conectar en esas redes.
 
 ## Estructura del código
 

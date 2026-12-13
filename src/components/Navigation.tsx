@@ -110,28 +110,47 @@ function UserMenu({
 /** Barra inferior inspirada en la barra de tareas de Windows 11. */
 export function MobileNav({
   tabs,
+  pinnedApps,
   tab,
   onTab,
+  onHome,
   startMenuOpen,
   onToggleStart,
 }: Pick<HeaderProps, "tabs" | "tab" | "onTab"> & {
+  pinnedApps: Tab[];
+  onHome: () => void;
   startMenuOpen: boolean;
   onToggleStart: () => void;
 }) {
+  const pinnedTabs = tabs.filter(({ id }) => pinnedApps.includes(id));
+
   return (
     <nav aria-label="Barra de tareas" className="windows-taskbar">
       <button
         type="button"
-        aria-label="Menú Inicio"
+        aria-label="Pantalla de inicio"
+        onClick={onHome}
+        className="mobile-home-button"
+      >
+        <HomeIcon />
+      </button>
+      <button
+        type="button"
+        aria-label="Abrir aplicaciones"
         aria-expanded={startMenuOpen}
         onClick={onToggleStart}
         className={`windows-start-button ${startMenuOpen ? "is-active" : ""}`}
       >
-        <WindowsMark />
+        <span className="windows-desktop-start-mark"><WindowsMark /></span>
+        <span className="mobile-apps-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+          </svg>
+        </span>
       </button>
-      <span className="windows-taskbar-divider" />
+      {pinnedTabs.length > 0 && <span className="windows-taskbar-divider" />}
       <div className="windows-taskbar-apps">
-        {tabs.map(({ id, label, Icon }) => (
+        {pinnedTabs.map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "next-auth";
 import type { ChatMessage, ChatSummary, Citizen, Tab } from "@/lib/types";
 import { WhatsAppIcon } from "../icons";
+import VoiceCallPanel from "./VoiceCallPanel";
 
 type Props = {
   session: Session | null;
@@ -23,6 +24,16 @@ async function readJson<T>(response: Response): Promise<T & { error?: string }> 
   return data;
 }
 
+function decodeApplicationServerKey(value: string) {
+  const padded = value + "=".repeat((4 - (value.length % 4)) % 4);
+  const binary = window.atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes.buffer;
+}
+
 export default function WhatsAppSection({ session, citizen, onTab }: Props) {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [conversations, setConversations] = useState<ChatSummary[]>([]);
@@ -32,6 +43,11 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [myCitizenId, setMyCitizenId] = useState("");
+  const [groupName, setGroupName] = useState("");
+  const [groupNumbers, setGroupNumbers] = useState("");
+  const [pushStatus, setPushStatus] = useState<"loading" | "enabled" | "disabled" | "unavailable">("loading");
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushError, setPushError] = useState("");
 
   const loadConversations = useCallback(async () => {
     const data = await readJson<{
@@ -47,9 +63,9 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
     );
   }, []);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
+  const loadMessages = useCallback(async (conversationId: string, kind: ChatSummary["kind"]) => {
     const data = await readJson<{ messages: ChatMessage[] }>(
-      await fetch(`/api/chat/messages?conversationId=${encodeURIComponent(conversationId)}`, {
+      await fetch(`/api/chat/messages?conversationId=${encodeURIComponent(conversationId)}&kind=${kind}`, {
         cache: "no-store",
       }),
     );
@@ -81,9 +97,10 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
       return;
     }
     let active = true;
+    const selected = conversations.find((item) => item.id === selectedId);
     const refresh = async () => {
       try {
-        await loadMessages(selectedId);
+        await loadMessages(selectedId, selected?.kind ?? "direct");
         if (active) setError("");
       } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : "No se pudieron cargar los mensajes.");
@@ -95,7 +112,52 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
       active = false;
       window.clearInterval(interval);
     };
-  }, [selectedId, loadMessages]);
+  }, [selectedId, conversations, loadMessages]);
+
+  useEffect(() => {
+    if (!session) return;
+    if (
+      !window.isSecureContext ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      !("Notification" in window)
+    ) {
+      setPushStatus("unavailable");
+      return;
+    }
+
+    let active = true;
+    const initializePush = async () => {
+      try {
+        const config = await readJson<{ publicKey: string | null }>(
+          await fetch("/api/chat/push", { cache: "no-store" }),
+        );
+        if (!config.publicKey) {
+          if (active) setPushStatus("unavailable");
+          return;
+        }
+        const registration = await navigator.serviceWorker.register("/sw.js");
+        const subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+          await readJson(await fetch("/api/chat/push", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subscription: subscription.toJSON() }),
+          }));
+        }
+        if (active) setPushStatus(subscription ? "enabled" : "disabled");
+      } catch (reason) {
+        if (active) {
+          setPushStatus("unavailable");
+          setPushError(reason instanceof Error ? reason.message : "No se pudieron preparar las notificaciones.");
+        }
+      }
+    };
+    void initializePush();
+    return () => {
+      active = false;
+    };
+  }, [session]);
 
   const startConversation = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -122,6 +184,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
   const sendMessage = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedId || !draft.trim()) return;
+    const selectedKind = conversations.find((item) => item.id === selectedId)?.kind ?? "direct";
     setBusy(true);
     setError("");
     try {
@@ -129,15 +192,79 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
         await fetch("/api/chat/messages", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ conversationId: selectedId, body: draft }),
+          body: JSON.stringify({ conversationId: selectedId, kind: selectedKind, body: draft }),
         }),
       );
       setDraft("");
-      await Promise.all([loadMessages(selectedId), loadConversations()]);
+      await Promise.all([loadMessages(selectedId, selectedKind), loadConversations()]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudo enviar el mensaje.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const createGroup = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const phoneNumbers = groupNumbers.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
+      const data = await readJson<{ conversation: ChatSummary }>(
+        await fetch("/api/chat/groups", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: groupName, phoneNumbers }),
+        }),
+      );
+      await loadConversations();
+      setSelectedId(data.conversation.id);
+      setGroupName("");
+      setGroupNumbers("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo crear el grupo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const togglePush = async () => {
+    setPushBusy(true);
+    setPushError("");
+    try {
+      const config = await readJson<{ publicKey: string | null }>(
+        await fetch("/api/chat/push", { cache: "no-store" }),
+      );
+      if (!config.publicKey) throw new Error("Las notificaciones no están configuradas en el servidor.");
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      const current = await registration.pushManager.getSubscription();
+      if (current) {
+        await readJson(await fetch("/api/chat/push", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: current.endpoint }),
+        }));
+        await current.unsubscribe();
+        setPushStatus("disabled");
+      } else {
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") throw new Error("Activa el permiso de notificaciones en tu navegador.");
+        const applicationServerKey = decodeApplicationServerKey(config.publicKey);
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        });
+        await readJson(await fetch("/api/chat/push", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription: subscription.toJSON() }),
+        }));
+        setPushStatus("enabled");
+      }
+    } catch (reason) {
+      setPushError(reason instanceof Error ? reason.message : "No se pudo cambiar la configuración de notificaciones.");
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -180,6 +307,27 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
         </p>
       </header>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3">
+        <div>
+          <p className="text-sm font-semibold text-white">Notificaciones en este dispositivo</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {pushStatus === "enabled"
+              ? "Recibirás avisos privados sin mostrar el contenido del mensaje."
+              : pushStatus === "disabled"
+                ? "Activa los avisos para mensajes, grupos y llamadas."
+                : "Las notificaciones requieren HTTPS, permiso y configuración VAPID."}
+          </p>
+        </div>
+        {pushStatus !== "unavailable" && (
+          <button type="button" disabled={pushBusy || pushStatus === "loading"} onClick={() => void togglePush()} className="btn-ghost !px-3 !py-2">
+            {pushBusy ? "Guardando…" : pushStatus === "enabled" ? "Desactivar" : "Activar"}
+          </button>
+        )}
+        {pushError && <p role="alert" className="w-full text-xs text-red-200">{pushError}</p>}
+      </div>
+
+      <VoiceCallPanel conversation={selected ?? null} citizenId={myCitizenId} />
+
       <div className="grid min-h-[min(68vh,620px)] overflow-hidden rounded-2xl border border-white/10 bg-[#0b141a] lg:grid-cols-[minmax(230px,0.38fr)_minmax(0,1fr)]">
         <aside className="flex min-h-0 flex-col border-b border-white/10 lg:border-b-0 lg:border-r">
           <form onSubmit={(event) => void startConversation(event)} className="space-y-2 border-b border-white/10 p-4">
@@ -198,6 +346,27 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
               <button type="submit" disabled={busy} className="btn-primary !px-3" aria-label="Iniciar chat">+</button>
             </div>
           </form>
+          <form onSubmit={(event) => void createGroup(event)} className="space-y-2 border-b border-white/10 p-4">
+            <label className="block text-xs font-semibold text-slate-300" htmlFor="whatsapp-group-name">Crear grupo</label>
+            <input
+              id="whatsapp-group-name"
+              required
+              maxLength={50}
+              value={groupName}
+              onChange={(event) => setGroupName(event.target.value)}
+              placeholder="Nombre del grupo"
+              className="input !mt-0 !bg-black/20"
+            />
+            <textarea
+              required
+              value={groupNumbers}
+              onChange={(event) => setGroupNumbers(event.target.value)}
+              placeholder="Números de 2 participantes, separados por coma o salto de línea"
+              aria-label="Números de los participantes del grupo"
+              className="input min-h-16 resize-y !bg-black/20"
+            />
+            <button type="submit" disabled={busy} className="btn-ghost w-full !py-2">Crear grupo</button>
+          </form>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {conversations.length ? conversations.map((item) => (
               <button
@@ -211,7 +380,9 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-white">{item.name}</span>
-                  <span className="block truncate text-[11px] text-slate-400">{item.lastMessage?.body ?? displayPhone(item.phoneNumber)}</span>
+                  <span className="block truncate text-[11px] text-slate-400">
+                    {item.lastMessage?.body ?? (item.kind === "group" ? `${item.members?.length ?? 0} participantes` : displayPhone(item.phoneNumber))}
+                  </span>
                 </span>
               </button>
             )) : (
@@ -229,7 +400,11 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-white">{selected.name}</p>
-                  <p className="text-[11px] text-slate-400">{displayPhone(selected.phoneNumber)}</p>
+                  <p className="text-[11px] text-slate-400">
+                    {selected.kind === "group"
+                      ? `${selected.members?.length ?? 0} participantes`
+                      : displayPhone(selected.phoneNumber)}
+                  </p>
                 </div>
               </div>
               <ol className="flex-1 space-y-2 overflow-y-auto bg-[radial-gradient(circle_at_top,#17252b,#0b141a_60%)] p-4">

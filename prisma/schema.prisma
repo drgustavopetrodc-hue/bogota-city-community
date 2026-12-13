@@ -39,6 +39,13 @@ model Citizen {
   chatsRight      ChatConversation[] @relation("ChatRight")
   chatMessages    ChatMessage[] @relation("ChatSender")
   phoneLine       CitizenPhone?
+  chatGroupsCreated ChatGroup[] @relation("ChatGroupCreator")
+  chatGroupMemberships ChatGroupMember[]
+  chatGroupMessages ChatGroupMessage[] @relation("ChatGroupSender")
+  pushSubscriptions PushSubscription[]
+  callsInitiated VoiceCall[] @relation("VoiceCallCaller")
+  callsReceived VoiceCall[] @relation("VoiceCallCallee")
+  callSignals VoiceCallSignal[]
 }
 
 model CitizenPhone {
@@ -56,6 +63,7 @@ model ChatConversation {
   rightCitizenId String
   rightCitizen  Citizen      @relation("ChatRight", fields: [rightCitizenId], references: [id], onDelete: Cascade)
   messages      ChatMessage[]
+  calls         VoiceCall[]
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -74,6 +82,87 @@ model ChatMessage {
   createdAt      DateTime         @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+model ChatGroup {
+  id        String            @id @default(cuid())
+  name      String
+  creatorId String
+  creator   Citizen           @relation("ChatGroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  members   ChatGroupMember[]
+  messages  ChatGroupMessage[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([creatorId, updatedAt])
+}
+
+model ChatGroupMember {
+  id        String     @id @default(cuid())
+  groupId   String
+  group     ChatGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  citizenId String
+  citizen   Citizen    @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime   @default(now())
+
+  @@unique([groupId, citizenId])
+  @@index([citizenId, joinedAt])
+}
+
+model ChatGroupMessage {
+  id        String    @id @default(cuid())
+  groupId   String
+  group     ChatGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    Citizen   @relation("ChatGroupSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime  @default(now())
+
+  @@index([groupId, createdAt])
+}
+
+model PushSubscription {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([citizenId])
+}
+
+model VoiceCall {
+  id             String            @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  callerId       String
+  caller         Citizen           @relation("VoiceCallCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  calleeId       String
+  callee         Citizen           @relation("VoiceCallCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+  status         String            @default("RINGING")
+  signals        VoiceCallSignal[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  endedAt        DateTime?
+
+  @@index([callerId, status, createdAt])
+  @@index([calleeId, status, createdAt])
+}
+
+model VoiceCallSignal {
+  id        String   @id @default(cuid())
+  callId    String
+  call      VoiceCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    Citizen  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  type      String
+  payload   String
+  createdAt DateTime @default(now())
+
+  @@index([callId, createdAt])
 }
 
 model Transaction {

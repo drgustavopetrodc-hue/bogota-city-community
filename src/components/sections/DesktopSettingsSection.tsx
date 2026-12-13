@@ -2,6 +2,7 @@
 
 import type { ChangeEvent } from "react";
 import { useState } from "react";
+import type { Tab } from "@/lib/types";
 import { SettingsIcon } from "../icons";
 import { SectionHeading } from "../ui";
 
@@ -15,12 +16,18 @@ export default function DesktopSettingsSection({
   butterfliesEnabled,
   onWallpaperChange,
   onButterfliesChange,
+  availableApps,
+  pinnedApps,
+  onPinnedAppsChange,
   onResetWallpaper,
 }: {
   wallpaper: string;
   butterfliesEnabled: boolean;
   onWallpaperChange: (wallpaper: string) => void;
   onButterfliesChange: (enabled: boolean) => void;
+  availableApps: { id: Tab; label: string }[];
+  pinnedApps: Tab[];
+  onPinnedAppsChange: (apps: Tab[]) => void;
   onResetWallpaper: () => void;
 }) {
   const [error, setError] = useState("");
@@ -58,9 +65,9 @@ export default function DesktopSettingsSection({
   return (
     <div className="stagger space-y-6">
       <SectionHeading
-        eyebrow="Escritorio · preferencias"
+        eyebrow="Preferencias del dispositivo"
         title="Configuración"
-        description="Personaliza el fondo y los efectos visuales de tu escritorio."
+        description="Personaliza el fondo y los efectos visuales. En celulares se usa un fondo azul predeterminado en lugar de la imagen del escritorio."
       />
 
       <section className="glass space-y-5 p-5 sm:p-6">
@@ -69,7 +76,7 @@ export default function DesktopSettingsSection({
             <SettingsIcon />
           </span>
           <div>
-            <h2 className="font-display text-lg font-semibold text-white">Fondo del escritorio</h2>
+            <h2 className="font-display text-lg font-semibold text-white">Fondo de pantalla</h2>
             <p className="mt-1 text-sm text-slate-400">
               El fondo se guarda en este navegador y no se comparte con otros dispositivos.
             </p>
@@ -102,10 +109,43 @@ export default function DesktopSettingsSection({
         {notice && <p role="status" className="text-sm text-emerald-200">{notice}</p>}
       </section>
 
+      <section className="glass space-y-4 p-5 sm:p-6">
+        <div>
+          <h2 className="font-display text-lg font-semibold text-white">Barra de tareas</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Elige qué aplicaciones quieres fijar. En celulares aparecen en la barra inferior; todas siguen disponibles en la cuadrícula de aplicaciones.
+          </p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {availableApps.map(({ id, label }) => (
+            <label
+              key={id}
+              className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 py-3 hover:bg-white/[.08]"
+            >
+              <input
+                type="checkbox"
+                checked={pinnedApps.includes(id)}
+                onChange={(event) => {
+                  const nextApps = event.target.checked
+                    ? [...pinnedApps, id]
+                    : pinnedApps.filter((app) => app !== id);
+                  onPinnedAppsChange(Array.from(new Set(nextApps)));
+                }}
+                className="h-4 w-4 accent-blue-400"
+              />
+              <span className="text-sm font-medium text-white">{label}</span>
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500">
+          Aplicaciones fijadas: {pinnedApps.filter((app) => availableApps.some((item) => item.id === app)).length}
+        </p>
+      </section>
+
       <section className="glass flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
         <div>
           <h2 className="font-display text-lg font-semibold text-white">Mariposas amarillas</h2>
-          <p className="mt-1 text-sm text-slate-400">Activa o desactiva la animación del escritorio.</p>
+          <p className="mt-1 text-sm text-slate-400">Activa o desactiva la animación de mariposas en este dispositivo.</p>
         </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
           <input
