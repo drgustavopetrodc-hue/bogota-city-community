@@ -1,7 +1,7 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "next-auth";
 import type { ChatMessage, ChatSummary, Citizen, Tab } from "@/lib/types";
 import { WhatsAppIcon } from "../icons";
@@ -48,6 +48,9 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
   const [pushStatus, setPushStatus] = useState<"loading" | "enabled" | "disabled" | "unavailable">("loading");
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState("");
+  const [showComposeTools, setShowComposeTools] = useState(false);
+  const messagesListRef = useRef<HTMLOListElement>(null);
+  const shouldScrollToBottom = useRef(true);
 
   const loadConversations = useCallback(async () => {
     const data = await readJson<{
@@ -69,7 +72,17 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
         cache: "no-store",
       }),
     );
+    const list = messagesListRef.current;
+    const nearBottom = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 100;
+    const scroll = shouldScrollToBottom.current || nearBottom;
     setMessages(data.messages);
+    shouldScrollToBottom.current = false;
+    if (scroll) {
+      window.requestAnimationFrame(() => {
+        const currentList = messagesListRef.current;
+        if (currentList) currentList.scrollTop = currentList.scrollHeight;
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -90,6 +103,13 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
       window.clearInterval(interval);
     };
   }, [session, loadConversations]);
+
+  useEffect(() => {
+    shouldScrollToBottom.current = true;
+    setShowComposeTools(false);
+    setMessages([]);
+    setDraft("");
+  }, [selectedId]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -174,6 +194,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
       await loadConversations();
       setSelectedId(data.conversation.id);
       setPhoneNumber("");
+      setShowComposeTools(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudo iniciar el chat.");
     } finally {
@@ -221,6 +242,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
       setSelectedId(data.conversation.id);
       setGroupName("");
       setGroupNumbers("");
+      setShowComposeTools(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudo crear el grupo.");
     } finally {
@@ -328,46 +350,59 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
 
       <VoiceCallPanel conversation={selected ?? null} citizenId={myCitizenId} />
 
-      <div className="grid min-h-[min(68vh,620px)] overflow-hidden rounded-2xl border border-white/10 bg-[#0b141a] lg:grid-cols-[minmax(230px,0.38fr)_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col border-b border-white/10 lg:border-b-0 lg:border-r">
-          <form onSubmit={(event) => void startConversation(event)} className="space-y-2 border-b border-white/10 p-4">
-            <label className="block text-xs font-semibold text-slate-300" htmlFor="whatsapp-number">Nuevo chat · número</label>
-            <div className="flex gap-2">
+      <div className="whatsapp-chat-layout grid overflow-hidden rounded-2xl border border-white/10 bg-[#0b141a] lg:grid-cols-[minmax(230px,0.38fr)_minmax(0,1fr)]">
+        <aside className="whatsapp-contacts-pane flex min-h-0 flex-col border-b border-white/10 lg:border-b-0 lg:border-r">
+          <div className="whatsapp-contacts-heading flex items-center justify-between border-b border-white/10 px-3 py-3">
+            <span className="text-sm font-semibold text-white">Contactos</span>
+            <button
+              type="button"
+              onClick={() => setShowComposeTools((open) => !open)}
+              className="whatsapp-compose-toggle rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-xs font-semibold text-emerald-100"
+              aria-expanded={showComposeTools}
+            >
+              {showComposeTools ? "Cerrar" : "Nuevo"}
+            </button>
+          </div>
+          <div className={`whatsapp-compose-tools ${showComposeTools ? "is-open" : ""}`}>
+            <form onSubmit={(event) => void startConversation(event)} className="space-y-2 border-b border-white/10 p-4">
+              <label className="block text-xs font-semibold text-slate-300" htmlFor="whatsapp-number">Nuevo chat · número</label>
+              <div className="flex gap-2">
+                <input
+                  id="whatsapp-number"
+                  required
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={phoneNumber}
+                  onChange={(event) => setPhoneNumber(event.target.value)}
+                  placeholder="300 000 0000"
+                  className="input min-w-0 flex-1 !bg-black/20"
+                />
+                <button type="submit" disabled={busy} className="btn-primary !px-3" aria-label="Iniciar chat">+</button>
+              </div>
+            </form>
+            <form onSubmit={(event) => void createGroup(event)} className="space-y-2 border-b border-white/10 p-4">
+              <label className="block text-xs font-semibold text-slate-300" htmlFor="whatsapp-group-name">Crear grupo</label>
               <input
-                id="whatsapp-number"
+                id="whatsapp-group-name"
                 required
-                inputMode="tel"
-                autoComplete="tel"
-                value={phoneNumber}
-                onChange={(event) => setPhoneNumber(event.target.value)}
-                placeholder="300 000 0000"
-                className="input min-w-0 flex-1 !bg-black/20"
+                maxLength={50}
+                value={groupName}
+                onChange={(event) => setGroupName(event.target.value)}
+                placeholder="Nombre del grupo"
+                className="input !mt-0 !bg-black/20"
               />
-              <button type="submit" disabled={busy} className="btn-primary !px-3" aria-label="Iniciar chat">+</button>
-            </div>
-          </form>
-          <form onSubmit={(event) => void createGroup(event)} className="space-y-2 border-b border-white/10 p-4">
-            <label className="block text-xs font-semibold text-slate-300" htmlFor="whatsapp-group-name">Crear grupo</label>
-            <input
-              id="whatsapp-group-name"
-              required
-              maxLength={50}
-              value={groupName}
-              onChange={(event) => setGroupName(event.target.value)}
-              placeholder="Nombre del grupo"
-              className="input !mt-0 !bg-black/20"
-            />
-            <textarea
-              required
-              value={groupNumbers}
-              onChange={(event) => setGroupNumbers(event.target.value)}
-              placeholder="Números de 2 participantes, separados por coma o salto de línea"
-              aria-label="Números de los participantes del grupo"
-              className="input min-h-16 resize-y !bg-black/20"
-            />
-            <button type="submit" disabled={busy} className="btn-ghost w-full !py-2">Crear grupo</button>
-          </form>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+              <textarea
+                required
+                value={groupNumbers}
+                onChange={(event) => setGroupNumbers(event.target.value)}
+                placeholder="Números de 2 participantes, separados por coma o salto de línea"
+                aria-label="Números de los participantes del grupo"
+                className="input min-h-16 resize-y !bg-black/20"
+              />
+              <button type="submit" disabled={busy} className="btn-ghost w-full !py-2">Crear grupo</button>
+            </form>
+          </div>
+          <div className="whatsapp-contact-list min-h-0 flex-1 overflow-y-auto">
             {conversations.length ? conversations.map((item) => (
               <button
                 key={item.id}
@@ -391,7 +426,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
           </div>
         </aside>
 
-        <div className="flex min-h-[360px] min-w-0 flex-col">
+        <div className="whatsapp-conversation-pane flex min-h-[360px] min-w-0 flex-col">
           {selected ? (
             <>
               <div className="flex items-center gap-3 border-b border-white/10 bg-[#202c33] px-4 py-3">
@@ -407,7 +442,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
                   </p>
                 </div>
               </div>
-              <ol className="flex-1 space-y-2 overflow-y-auto bg-[radial-gradient(circle_at_top,#17252b,#0b141a_60%)] p-4">
+              <ol ref={messagesListRef} className="flex-1 space-y-2 overflow-y-auto bg-[radial-gradient(circle_at_top,#17252b,#0b141a_60%)] p-4">
                 {messages.map((message) => {
                   const mine = message.senderId === myCitizenId;
                   return (
