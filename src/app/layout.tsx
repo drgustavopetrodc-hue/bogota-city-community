@@ -21,12 +21,12 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Bogota City Community | Portal ciudadano y economia",
+  title: "Bogota City Community | Escritorio ciudadano",
   description: "Portal ciudadano oficial de Bogota City Community.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#05070d",
+  themeColor: "#0b2b52",
 };
 
 export default function RootLayout({

@@ -2,9 +2,11 @@
 
 import { signIn, signOut } from "next-auth/react";
 import type { Session } from "next-auth";
+import { useEffect, useState } from "react";
 import type { ComponentType, SVGProps } from "react";
 import type { Citizen, Tab } from "@/lib/types";
 import { ButterflyLogo, DiscordIcon, HomeIcon, IdIcon, ShieldIcon, WalletIcon } from "./icons";
+import { WhatsAppMark } from "./WindowsDesktop";
 
 export const TABS: {
   id: Tab;
@@ -26,53 +28,21 @@ type HeaderProps = {
   citizen: Citizen | null;
 };
 
-export function Header({ tabs, tab, onTab, session, status, citizen }: HeaderProps) {
+export function Header({ session, status, citizen, onTab }: HeaderProps) {
   return (
-    <header className="sticky top-3 z-40 mb-8 sm:top-4 sm:mb-10">
-      <div className="glass flex items-center justify-between gap-3 !rounded-2xl px-3 py-2.5 sm:px-4">
-        <button
-          type="button"
-          onClick={() => onTab("inicio")}
-          className="flex items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-300"
-        >
-          <span className="grid h-10 w-10 place-items-center rounded-xl border border-butter-300/30 bg-butter-300/10 text-2xl">
-            <ButterflyLogo />
-          </span>
-          <span className="leading-tight">
-            <span className="block font-display text-base font-semibold text-white">
-              Bogota City
-            </span>
-            <span className="block text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-slate-400">
-              Community
-            </span>
-          </span>
-        </button>
-
-        {/* Pestañas de escritorio */}
-        <nav aria-label="Secciones" className="hidden items-center gap-1 rounded-xl bg-black/20 p-1 md:flex">
-          {tabs.map(({ id, label, Icon }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onTab(id)}
-                aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-                  active
-                    ? "bg-butter-300 text-ink-950 shadow-glow"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Icon className="text-base" />
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <UserMenu session={session} status={status} citizen={citizen} />
+    <header className="windows-topbar">
+      <button type="button" className="windows-brand" onClick={() => onTab("inicio")} aria-label="Bogota City, escritorio">
+        <span className="windows-brand-mark"><ButterflyLogo /></span>
+        <span>
+          <strong>Bogota City</strong>
+          <small>COMUNIDAD · ESCRITORIO CIUDADANO</small>
+        </span>
+      </button>
+      <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex">
+        <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(74,222,128,.8)]" />
+        Windows 11 · Bogotá D.C.
       </div>
+      <UserMenu session={session} status={status} citizen={citizen} />
     </header>
   );
 }
@@ -83,77 +53,143 @@ function UserMenu({
   citizen,
 }: Pick<HeaderProps, "session" | "status" | "citizen">) {
   if (status === "loading") {
-    return <span className="px-2 text-xs text-slate-400">Comprobando sesión…</span>;
+    return <span className="windows-user-loading">Cargando perfil…</span>;
   }
 
   if (!session) {
     return (
-      <button type="button" onClick={() => signIn("discord")} className="btn-discord !px-4 !py-2.5">
-        <DiscordIcon className="text-base" />
-        <span className="hidden sm:inline">Iniciar sesión</span>
-        <span className="sm:hidden">Entrar</span>
+      <button type="button" onClick={() => signIn("discord")} className="windows-login">
+        <DiscordIcon />
+        <span>Conectar Discord</span>
       </button>
     );
   }
 
   return (
-    <div className="flex items-center gap-2.5">
-      {session.user?.image && (
+    <div className="windows-user">
+      {session.user?.image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={session.user.image}
-          alt=""
-          className="h-9 w-9 rounded-full border-2 border-butter-300/70"
-        />
+        <img src={session.user.image} alt="" className="windows-user-avatar" />
+      ) : (
+        <span className="windows-user-avatar windows-user-fallback">
+          {(session.user?.name ?? "U").slice(0, 1).toUpperCase()}
+        </span>
       )}
-      <div className="hidden min-w-0 sm:block">
-        <p className="max-w-36 truncate text-sm font-bold text-white">
-          {session.user?.name ?? session.user?.discordTag}
-        </p>
-        <p className="font-mono text-[0.7rem] text-slate-400">
-          {citizen ? `C.C. ${citizen.nuip}` : "Sin cédula"}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={() => signOut()}
-        className="rounded-lg px-2.5 py-2 text-xs font-bold text-red-300 transition hover:bg-red-400/10"
-      >
+      <span className="hidden min-w-0 sm:block">
+        <strong>{session.user?.name ?? session.user?.discordTag}</strong>
+        <small>{citizen ? `C.C. ${citizen.nuip}` : "Cuenta conectada"}</small>
+      </span>
+      <button type="button" onClick={() => signOut()} className="windows-signout">
         Salir
       </button>
     </div>
   );
 }
 
-/** Barra inferior para móvil (zona del pulgar) */
-export function MobileNav({ tabs, tab, onTab }: Pick<HeaderProps, "tabs" | "tab" | "onTab">) {
+/** Barra inferior inspirada en la barra de tareas de Windows 11. */
+export function MobileNav({
+  tabs,
+  tab,
+  onTab,
+  startMenuOpen,
+  onToggleStart,
+}: Pick<HeaderProps, "tabs" | "tab" | "onTab"> & {
+  startMenuOpen: boolean;
+  onToggleStart: () => void;
+}) {
   return (
-    <nav
-      aria-label="Secciones"
-      className="fixed inset-x-3 bottom-3 z-40 md:hidden"
-    >
-      <div
-        className="glass grid gap-1 !rounded-2xl p-1.5"
-        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+    <nav aria-label="Barra de tareas" className="windows-taskbar">
+      <button
+        type="button"
+        aria-label="Menú Inicio"
+        aria-expanded={startMenuOpen}
+        onClick={onToggleStart}
+        className={`windows-start-button ${startMenuOpen ? "is-active" : ""}`}
       >
-        {tabs.map(({ id, label, Icon }) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onTab(id)}
-              aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[0.65rem] font-bold uppercase tracking-wider transition ${
-                active ? "bg-butter-300 text-ink-950" : "text-slate-300"
-              }`}
-            >
-              <Icon className="text-xl" />
-              {label}
-            </button>
-          );
-        })}
+        <WindowsMark />
+      </button>
+      <span className="windows-taskbar-divider" />
+      <div className="windows-taskbar-apps">
+        {tabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            title={label}
+            aria-label={label}
+            aria-current={tab === id ? "page" : undefined}
+            onClick={() => onTab(id)}
+            className={`windows-taskbar-app ${tab === id ? "is-active" : ""}`}
+          >
+            <Icon />
+          </button>
+        ))}
+        <a
+          href="https://www.google.com"
+          target="_blank"
+          rel="noreferrer"
+          title="Google"
+          aria-label="Abrir Google en otra pestaña"
+          className="windows-taskbar-app google-taskbar-app"
+        >
+          G
+        </a>
+        <a
+          href="https://web.whatsapp.com"
+          target="_blank"
+          rel="noreferrer"
+          title="WhatsApp Web"
+          aria-label="Abrir WhatsApp Web en otra pestaña"
+          className="windows-taskbar-app whatsapp-taskbar-app"
+        >
+          <WhatsAppMark />
+        </a>
+      </div>
+      <div className="windows-tray" aria-label="Estado del sistema">
+        <span className="hidden sm:inline">ESP</span>
+        <span className="windows-tray-network" aria-hidden="true">◉</span>
+        <span className="windows-tray-battery" aria-hidden="true">▰</span>
+        <Clock />
       </div>
     </nav>
+  );
+}
+
+function Clock() {
+  const [dateTime, setDateTime] = useState({ time: "", date: "" });
+
+  useEffect(() => {
+    const updateTime = () => {
+      const current = new Date();
+      const time = new Intl.DateTimeFormat("es-CO", {
+          timeZone: "America/Bogota",
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(current);
+      const date = new Intl.DateTimeFormat("es-CO", {
+        timeZone: "America/Bogota",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).format(current);
+      setDateTime({ time, date });
+    };
+    updateTime();
+    const interval = window.setInterval(updateTime, 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  return (
+    <span className="windows-clock">
+      <time>{dateTime.time || "--:--"}</time>
+      <small>{dateTime.date || "--/--/----"}</small>
+    </span>
+  );
+}
+
+function WindowsMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M2 4.8 10.7 3.6v8H2V4.8Zm9.7-1.4L22 2v9.6h-10.3V3.4ZM2 12.9h8.7v8L2 19.7v-6.8Zm9.7 0H22V22l-10.3-1.4v-7.7Z" />
+    </svg>
   );
 }

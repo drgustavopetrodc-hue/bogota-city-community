@@ -3,6 +3,7 @@
 import { SessionProvider } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { Header, MobileNav, TABS } from "@/components/Navigation";
+import { DesktopShortcuts, WindowsAppWindow, WindowsStartMenu } from "@/components/WindowsDesktop";
 import CedulaSection from "@/components/sections/CedulaSection";
 import EconomySection from "@/components/sections/EconomySection";
 import HomeSection from "@/components/sections/HomeSection";
@@ -14,6 +15,8 @@ import type { Tab } from "@/lib/types";
 
 function PortalContent() {
   const [tab, setTab] = useState<Tab>("inicio");
+  const [startMenuOpen, setStartMenuOpen] = useState(false);
+  const [windowExpanded, setWindowExpanded] = useState(false);
   const portal = useCitizen();
   const { access, hasAny } = usePanelAccess(portal.status === "authenticated");
   const suspended = portal.sanciones.some((sanction) => sanction.status === "ACTIVA");
@@ -31,11 +34,20 @@ function PortalContent() {
 
   const changeTab = (next: Tab) => {
     setTab(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setStartMenuOpen(false);
+    setWindowExpanded(false);
   };
+  const desktopApps = tabs.map(({ id, label, Icon }) => ({
+    id,
+    label,
+    Icon,
+    tab: id,
+    description: `${label} de Bogota City`,
+  }));
+  const activeApp = tabs.find((item) => item.id === tab) ?? TABS[0];
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4 md:pb-16 lg:px-8">
+    <main className="windows-shell">
       <Header
         tabs={tabs}
         tab={tab}
@@ -45,6 +57,15 @@ function PortalContent() {
         citizen={portal.citizen}
       />
 
+      <div className="windows-workspace">
+        <DesktopShortcuts tabs={desktopApps} onTab={changeTab} />
+        <WindowsAppWindow
+          title={activeApp.label}
+          Icon={activeApp.Icon}
+          expanded={windowExpanded}
+          onToggleExpanded={() => setWindowExpanded((expanded) => !expanded)}
+          onClose={() => changeTab("inicio")}
+        >
       <Toast message={portal.message} />
 
       {/* key = reinicia la animación de entrada al cambiar de sección */}
@@ -91,11 +112,23 @@ function PortalContent() {
         {tab === "paneles" && <PanelsSection access={access} />}
       </div>
 
-      <footer className="mt-14 text-center text-xs text-slate-500">
-        Bogota City Community · Comunidad de roleplay en ER:LC · Las credenciales son ficticias y no oficiales.
-      </footer>
+        </WindowsAppWindow>
+      </div>
 
-      <MobileNav tabs={tabs} tab={tab} onTab={changeTab} />
+      {startMenuOpen && (
+        <WindowsStartMenu
+          tabs={desktopApps}
+          onTab={changeTab}
+          onClose={() => setStartMenuOpen(false)}
+        />
+      )}
+      <MobileNav
+        tabs={tabs}
+        tab={tab}
+        onTab={changeTab}
+        startMenuOpen={startMenuOpen}
+        onToggleStart={() => setStartMenuOpen((open) => !open)}
+      />
     </main>
   );
 }

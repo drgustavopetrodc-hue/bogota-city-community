@@ -5,6 +5,6 @@ import ButterflyBackground from "./ButterflyBackground";
 
 export default function PortalBackground() {
   const pathname = usePathname();
-  if (pathname === "/instituciones/rama-judicial") return null;
+  if (pathname === "/" || pathname === "/instituciones/rama-judicial") return null;
   return <ButterflyBackground />;
 }

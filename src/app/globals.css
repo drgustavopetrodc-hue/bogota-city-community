@@ -89,3 +89,612 @@ body {
   html { scroll-behavior: auto; }
   .stagger > * { animation: none; }
 }
+
+/* Windows 11-inspired desktop shell used by the citizen portal. */
+.windows-shell {
+  --font-display: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  height: 100dvh;
+  min-height: 100svh;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 20px 82px;
+  color: #f8fafc;
+  background:
+    radial-gradient(ellipse at 74% 44%, rgba(31, 123, 208, .38), transparent 34%),
+    radial-gradient(ellipse at 18% 82%, rgba(26, 77, 151, .46), transparent 38%),
+    linear-gradient(135deg, #07152b 0%, #0b2b52 48%, #071326 100%);
+}
+
+.windows-shell::before,
+.windows-shell::after {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+}
+
+.windows-shell::before {
+  top: 16%;
+  right: -12%;
+  width: min(72vw, 940px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(147, 197, 253, .13);
+  border-radius: 48% 52% 62% 38%;
+  background: radial-gradient(ellipse at 40% 40%, rgba(96, 165, 250, .18), rgba(29, 78, 216, .04) 48%, transparent 70%);
+  box-shadow: 0 0 120px rgba(37, 99, 235, .16), inset 0 0 90px rgba(147, 197, 253, .08);
+  transform: rotate(-24deg);
+}
+
+.windows-shell::after {
+  right: 12%;
+  bottom: 12%;
+  width: 28vw;
+  height: 18vw;
+  border-radius: 50%;
+  background: rgba(14, 165, 233, .1);
+  filter: blur(80px);
+}
+
+.windows-topbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  height: 54px;
+  flex: 0 0 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 10px 12px;
+}
+
+.windows-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.windows-brand-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(191, 219, 254, .24);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .1);
+  color: #dbeafe;
+  font-size: 20px;
+  backdrop-filter: blur(18px);
+}
+
+.windows-brand strong,
+.windows-brand small,
+.windows-user strong,
+.windows-user small {
+  display: block;
+}
+
+.windows-brand strong {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: .01em;
+}
+
+.windows-brand small {
+  margin-top: 2px;
+  color: rgba(219, 234, 254, .63);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+
+.windows-user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 7px 4px 5px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 14px;
+  background: rgba(10, 25, 45, .48);
+  backdrop-filter: blur(22px);
+}
+
+.windows-user-avatar {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 1px solid rgba(191, 219, 254, .34);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.windows-user-fallback,
+.windows-user-dot {
+  display: grid;
+  place-items: center;
+  background: #2563eb;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.windows-user strong {
+  max-width: 150px;
+  overflow: hidden;
+  color: #f8fafc;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.windows-user small {
+  margin-top: 2px;
+  color: #a7b6c8;
+  font-size: 9px;
+}
+
+.windows-signout,
+.windows-user-loading {
+  padding: 7px 9px;
+  color: #bfdbfe;
+  font-size: 10px;
+}
+
+.windows-signout {
+  border-radius: 9px;
+  transition: background .18s ease;
+}
+
+.windows-signout:hover {
+  background: rgba(255, 255, 255, .1);
+}
+
+.windows-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 12px;
+  padding: 9px 13px;
+  background: rgba(10, 25, 45, .58);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  backdrop-filter: blur(20px);
+}
+
+.windows-login svg {
+  width: 16px;
+  height: 16px;
+  color: #a5b4fc;
+}
+
+.windows-workspace {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 102px minmax(0, 1fr);
+  gap: clamp(14px, 2.5vw, 32px);
+}
+
+.windows-desktop-shortcuts {
+  display: flex;
+  align-content: start;
+  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.windows-desktop-shortcut {
+  display: flex;
+  width: 88px;
+  min-height: 82px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #f8fafc;
+  font-size: 10px;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+  transition: background .15s ease, border-color .15s ease;
+}
+
+.windows-desktop-shortcut:hover,
+.windows-desktop-shortcut:focus-visible {
+  border-color: rgba(191, 219, 254, .24);
+  outline: none;
+  background: rgba(191, 219, 254, .13);
+}
+
+.windows-shortcut-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .25));
+}
+
+.windows-native-app-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(96, 165, 250, .94), rgba(37, 99, 235, .85));
+  color: #fff;
+  font-size: 20px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .2);
+}
+
+.app-icon-inicio { background: linear-gradient(145deg, #60a5fa, #2563eb); }
+.app-icon-cedula { background: linear-gradient(145deg, #34d399, #059669); }
+.app-icon-economia { background: linear-gradient(145deg, #fbbf24, #d97706); }
+.app-icon-paneles { background: linear-gradient(145deg, #c4b5fd, #7c3aed); }
+
+.windows-native-app-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.windows-google-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .22);
+}
+
+.windows-google-mark span,
+.google-taskbar-app {
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  background: conic-gradient(from -45deg, #4285f4 0 25%, #34a853 25% 48%, #fbbc05 48% 68%, #ea4335 68% 82%, #4285f4 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.windows-google-mark span { font-size: 31px; }
+
+.windows-whatsapp-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 12px;
+  background: #20c56b;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .22);
+}
+
+.windows-whatsapp-mark svg,
+.whatsapp-taskbar-app svg {
+  width: 28px;
+  height: 28px;
+  color: #fff;
+}
+
+.windows-app-window {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(219, 234, 254, .26);
+  border-radius: 14px;
+  background: rgba(8, 20, 38, .82);
+  box-shadow: 0 26px 90px rgba(0, 0, 0, .4), 0 1px 0 rgba(255, 255, 255, .08) inset;
+  backdrop-filter: blur(34px) saturate(145%);
+  transition: margin .2s ease, border-radius .2s ease;
+}
+
+.windows-app-window.is-expanded {
+  position: fixed;
+  z-index: 5;
+  inset: 12px 12px 78px 12px;
+}
+
+.windows-window-titlebar {
+  display: flex;
+  height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(219, 234, 254, .1);
+  background: rgba(255, 255, 255, .035);
+}
+
+.windows-window-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding-left: 14px;
+  color: #dbeafe;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.windows-window-app-icon {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  place-items: center;
+  border-radius: 5px;
+  background: rgba(96, 165, 250, .15);
+  color: #93c5fd;
+}
+
+.windows-window-app-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.windows-window-controls {
+  display: flex;
+  height: 100%;
+}
+
+.windows-window-controls button {
+  display: grid;
+  width: 43px;
+  place-items: center;
+  color: #dbeafe;
+  transition: background .16s ease;
+}
+
+.windows-window-controls button:hover { background: rgba(255, 255, 255, .11); }
+.windows-window-controls .window-close:hover { background: #c42b1c; }
+.windows-window-controls .window-close span { font-size: 19px; line-height: 1; }
+.window-minimize { width: 10px; height: 1px; background: currentColor; }
+.window-maximize { width: 9px; height: 9px; border: 1px solid currentColor; border-radius: 1px; }
+
+.windows-window-content {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: clamp(16px, 2.5vw, 32px);
+  scrollbar-color: rgba(147, 197, 253, .4) transparent;
+}
+
+.windows-shell .glass {
+  border-color: rgba(219, 234, 254, .13);
+  border-radius: 18px;
+  background: rgba(13, 30, 52, .66);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .17), 0 1px 0 rgba(255, 255, 255, .06) inset;
+  backdrop-filter: blur(24px);
+}
+
+.windows-shell .glass-soft {
+  border-color: rgba(219, 234, 254, .11);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .045);
+}
+
+.windows-shell .eyebrow {
+  color: #93c5fd;
+  letter-spacing: .17em;
+}
+
+.windows-shell .input {
+  border-color: rgba(191, 219, 254, .18);
+  border-radius: 9px;
+  background: rgba(2, 12, 26, .58);
+}
+
+.windows-shell .input:focus {
+  border-color: #60a5fa;
+  --tw-ring-color: rgba(96, 165, 250, .25);
+}
+
+.windows-shell .label { color: #b7c8dc; }
+
+.windows-shell .btn {
+  border-radius: 9px;
+  text-transform: none;
+  letter-spacing: .01em;
+}
+
+.windows-shell .btn-primary {
+  border: 1px solid rgba(147, 197, 253, .42);
+  background: linear-gradient(180deg, #3b82f6, #2563eb);
+  color: #fff;
+  box-shadow: 0 5px 14px rgba(37, 99, 235, .22);
+}
+
+.windows-shell .btn-primary:hover { filter: brightness(1.1); }
+
+.windows-shell .btn-ghost {
+  border-color: rgba(191, 219, 254, .2);
+  background: rgba(255, 255, 255, .06);
+  color: #e2e8f0;
+}
+
+.windows-shell .btn-discord {
+  border-radius: 9px;
+  text-transform: none;
+}
+
+.windows-shell .shadow-glow { box-shadow: 0 0 0 1px rgba(96, 165, 250, .2), 0 12px 30px rgba(37, 99, 235, .2); }
+
+.windows-taskbar {
+  position: fixed;
+  z-index: 20;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-top: 1px solid rgba(219, 234, 254, .12);
+  background: rgba(7, 18, 34, .78);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .15);
+  backdrop-filter: blur(34px) saturate(145%);
+}
+
+.windows-start-button,
+.windows-taskbar-app {
+  position: relative;
+  display: grid;
+  width: 43px;
+  height: 43px;
+  flex: 0 0 43px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: #dbeafe;
+  transition: background .16s ease, transform .16s ease;
+}
+
+.windows-start-button:hover,
+.windows-taskbar-app:hover,
+.windows-start-button.is-active {
+  background: rgba(191, 219, 254, .13);
+}
+
+.windows-start-button:active,
+.windows-taskbar-app:active { transform: scale(.93); }
+.windows-start-button svg { width: 21px; height: 21px; color: #60a5fa; }
+.windows-taskbar-divider { width: 1px; height: 26px; background: rgba(219, 234, 254, .15); }
+.windows-taskbar-apps { display: flex; align-items: center; gap: 4px; }
+.windows-taskbar-app svg { width: 21px; height: 21px; }
+
+.windows-taskbar-app.is-active::after {
+  position: absolute;
+  right: 13px;
+  bottom: 1px;
+  left: 13px;
+  height: 2px;
+  border-radius: 4px;
+  background: #60a5fa;
+  content: "";
+}
+
+.google-taskbar-app { background-clip: text; font-size: 23px; }
+.whatsapp-taskbar-app { background: rgba(32, 197, 107, .14); }
+.windows-tray {
+  position: absolute;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #dbeafe;
+  font-size: 9px;
+}
+
+.windows-tray-network,
+.windows-tray-battery { color: #cbd5e1; font-size: 12px; }
+.windows-clock { display: flex; min-width: 54px; flex-direction: column; font-size: 10px; font-variant-numeric: tabular-nums; text-align: center; }
+.windows-clock small { margin-top: 2px; color: #a7b6c8; font-size: 8px; }
+
+.windows-start-menu {
+  position: fixed;
+  z-index: 19;
+  bottom: 76px;
+  left: 50%;
+  width: min(560px, calc(100vw - 28px));
+  max-height: min(660px, calc(100dvh - 110px));
+  overflow: auto;
+  border: 1px solid rgba(219, 234, 254, .23);
+  border-radius: 18px;
+  padding: 22px;
+  background: rgba(10, 25, 45, .92);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, .45);
+  backdrop-filter: blur(38px) saturate(145%);
+  transform: translateX(-50%);
+  animation: windows-menu-in .18s ease-out both;
+}
+
+.windows-start-search {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(147, 197, 253, .38);
+  border-radius: 9px;
+  padding: 0 12px;
+  background: rgba(3, 12, 25, .6);
+  color: #93c5fd;
+}
+
+.windows-start-search > span { font-size: 23px; line-height: 1; }
+.windows-start-search input { width: 100%; outline: none; background: transparent; color: white; font-size: 12px; }
+.windows-start-search input::placeholder { color: #8ca0b8; }
+.windows-start-heading { display: flex; justify-content: space-between; margin: 22px 4px 12px; }
+.windows-start-heading strong { color: white; font-size: 12px; }
+.windows-start-heading span { color: #93a6bc; font-size: 10px; }
+.windows-start-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.windows-start-apps button { display: flex; min-height: 84px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; color: #e2e8f0; font-size: 10px; }
+.windows-start-apps button:hover { background: rgba(191, 219, 254, .1); }
+.windows-start-apps .windows-native-app-icon,
+.windows-start-apps .windows-google-mark,
+.windows-start-apps .windows-whatsapp-mark { width: 34px; height: 34px; }
+.windows-start-apps .windows-google-mark span { font-size: 27px; }
+.windows-start-apps .windows-whatsapp-mark svg { width: 24px; height: 24px; }
+.windows-start-empty { padding: 20px 4px; color: #94a3b8; font-size: 12px; text-align: center; }
+.windows-start-footer { display: flex; align-items: center; justify-content: space-between; margin: 18px -22px -22px; border-top: 1px solid rgba(219, 234, 254, .12); padding: 12px 22px; color: #dbeafe; font-size: 10px; }
+.windows-start-footer > span { display: flex; align-items: center; gap: 8px; }
+.windows-user-dot { width: 24px; height: 24px; border-radius: 50%; font-size: 10px; }
+.windows-start-footer button { width: 31px; height: 31px; border-radius: 8px; font-size: 17px; }
+.windows-start-footer button:hover { background: rgba(255, 255, 255, .1); }
+
+@keyframes windows-menu-in {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@media (max-width: 760px) {
+  .windows-shell { padding: 8px 8px 72px; }
+  .windows-topbar { height: 48px; flex-basis: 48px; padding: 0 3px 8px; }
+  .windows-brand-mark { width: 30px; height: 30px; font-size: 17px; }
+  .windows-brand strong { font-size: 11px; }
+  .windows-brand small { font-size: 7px; }
+  .windows-user { gap: 5px; }
+  .windows-user-avatar { width: 29px; height: 29px; flex-basis: 29px; }
+  .windows-signout { padding: 6px; font-size: 9px; }
+  .windows-workspace { display: flex; flex-direction: column; gap: 7px; }
+  .windows-desktop-shortcuts { flex: 0 0 auto; flex-direction: row; justify-content: center; gap: 3px; overflow-x: auto; padding: 0 0 5px; }
+  .windows-desktop-shortcut { width: 64px; min-width: 58px; min-height: 62px; gap: 3px; font-size: 8px; }
+  .windows-shortcut-icon,
+  .windows-native-app-icon,
+  .windows-google-mark,
+  .windows-whatsapp-mark { width: 32px; height: 32px; border-radius: 9px; }
+  .windows-google-mark span { font-size: 25px; }
+  .windows-whatsapp-mark svg { width: 23px; height: 23px; }
+  .windows-app-window { flex: 1; border-radius: 11px; }
+  .windows-window-titlebar { height: 36px; flex-basis: 36px; }
+  .windows-window-controls button { width: 37px; }
+  .windows-window-content { padding: 14px 12px 18px; }
+  .windows-taskbar { height: 56px; gap: 5px; }
+  .windows-start-button,
+  .windows-taskbar-app { width: 37px; height: 39px; flex-basis: 37px; }
+  .windows-taskbar-apps { gap: 1px; }
+  .windows-tray { right: 8px; gap: 5px; }
+  .windows-clock { min-width: 48px; font-size: 9px; }
+  .windows-start-menu { bottom: 64px; padding: 16px; }
+  .windows-start-footer { margin: 16px -16px -16px; padding: 11px 16px; }
+}
+
+@media (max-width: 390px) {
+  .windows-taskbar { justify-content: flex-start; padding-left: 8px; }
+  .windows-tray { gap: 3px; }
+  .windows-tray-network,
+  .windows-tray-battery { display: none; }
+  .windows-start-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

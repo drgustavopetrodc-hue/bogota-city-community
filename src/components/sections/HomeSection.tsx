@@ -14,8 +14,29 @@ const TEAM = [
   { role: "Vicepresidente y diseñador del bot", name: "Monti", discordId: "908543532573282336" },
   { role: "Vicepresidente", name: "Juan", discordId: "1424151377717891232" },
   { role: "Vicepresidente y Liveries Designer Principal", name: "Namd", discordId: "1252390180812488755" },
-  { role: "Secretatrio General", name: "Andresitoww", discordId: "1445611358686023740" },
+  { role: "Secretario General", name: "Andresitoww", discordId: "1445611358686023740" },
   { role: "Secretario General", name: "Kevin", discordId: "1539408305930240061" },
+];
+
+const STEPS = [
+  {
+    title: "Conecta tu Discord",
+    text: "Vincula tu cuenta para guardar tus datos ciudadanos.",
+    Icon: ShieldIcon,
+    tab: null,
+  },
+  {
+    title: "Abre Ciudadanía",
+    text: "Consulta tu cédula, vehículos, inventario y trámites.",
+    Icon: IdIcon,
+    tab: "cedula" as const,
+  },
+  {
+    title: "Abre Economía",
+    text: "Administra tus saldos, movimientos y facturas.",
+    Icon: WalletIcon,
+    tab: "economia" as const,
+  },
 ];
 
 export default function HomeSection({
@@ -51,60 +72,37 @@ export default function HomeSection({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 3000);
     } catch {
-      onError("No se pudo copiar el codigo en este navegador.");
+      onError("No se pudo copiar el código en este navegador.");
     }
   };
 
-  const steps = [
-    {
-      n: "01",
-      title: "Vincula tu Discord",
-      text: "Inicia sesión para que tu identidad ciudadana quede ligada a tu cuenta.",
-      Icon: ShieldIcon,
-      action: session ? null : () => signIn("discord"),
-      done: !!session,
-    },
-    {
-      n: "02",
-      title: "Tramita tu cédula",
-      text: "Completa tus datos y obtén una credencial única, lista para descargar.",
-      Icon: IdIcon,
-      action: () => onTab("cedula"),
-      done: false,
-    },
-    {
-      n: "03",
-      title: "Abre tu cuenta bancaria",
-      text: "Transfiere, retira y consigna con tu NUIP. Todo queda en tu extracto.",
-      Icon: WalletIcon,
-      action: () => onTab("economia"),
-      done: false,
-    },
-  ];
-
   return (
-    <div className="stagger space-y-6">
-      <section className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        {/* Hero */}
-        <div className="glass relative overflow-hidden p-7 sm:p-12">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-butter-300/15 blur-3xl"
-          />
-          <p className="eyebrow">Emergency Response: Liberty County</p>
-          <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-6xl">
-            Bogota{" "}
-            <span className="bg-gradient-to-r from-butter-100 via-butter-300 to-butter-500 bg-clip-text text-transparent">
-              City
-            </span>
-            <br />
-            Community
+    <div className="stagger space-y-5">
+      <section className="glass relative overflow-hidden p-6 sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-32 h-72 w-72 rounded-full bg-blue-400/15 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.15em] text-blue-200">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            Sistema ciudadano · Conectado
+          </div>
+          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] text-slate-300">
+            Bogotá D.C. · ER:LC
+          </span>
+        </div>
+
+        <div className="relative mt-8 max-w-3xl">
+          <p className="eyebrow">Escritorio de Bogota City</p>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+            {session ? `Hola, ${session.user?.name?.split(" ")[0] ?? "ciudadano"}.` : "Bienvenido al escritorio."}
           </h1>
-          <p className="mt-6 max-w-xl text-base leading-7 text-slate-300">
-            Servidor colombiano de roleplay en ER:LC. Inicia sesión con Discord para registrar tu
-            credencial y acceder al sistema bancario ciudadano.
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
+            Tu espacio para gestionar ciudadanía, vehículos, trámites y economía de la comunidad.
+            Abre una aplicación desde los accesos del escritorio o el menú Inicio.
           </p>
-          <div className="mt-9 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-3">
             <a href={`roblox://placeId=2534724415&launchData=${SERVER_CODE}`} className="btn-primary">
               <GamepadIcon className="text-base" />
               Conectar a Roblox ER:LC
@@ -112,93 +110,100 @@ export default function HomeSection({
             {!session && status !== "loading" && (
               <button type="button" onClick={() => signIn("discord")} className="btn-discord">
                 <DiscordIcon className="text-base" />
-                Vincular Discord
+                Conectar Discord
               </button>
             )}
           </div>
         </div>
-
-        {/* Lateral */}
-        <aside className="space-y-6">
-          <div className="glass border-butter-300/25 p-5 shadow-glow">
-            <p className="eyebrow !text-slate-400">Código del servidor</p>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="font-mono text-2xl font-bold tracking-wider text-butter-300">
-                {SERVER_CODE}
-              </span>
-              <button
-                type="button"
-                onClick={copyServerCode}
-                className="btn-primary !px-3.5 !py-2.5"
-                aria-live="polite"
-              >
-                {copied ? <CheckIcon className="text-base" /> : <CopyIcon className="text-base" />}
-                {copied ? "Copiado" : "Copiar"}
-              </button>
-            </div>
-          </div>
-
-          <div className="glass p-5">
-            <h2 className="font-display text-lg font-semibold text-white">Junta Directiva</h2>
-            <ul className="mt-4 space-y-4">
-              {TEAM.map((member) => (
-                <li key={member.discordId} className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-butter-300/40 bg-butter-300/10 font-display text-base font-semibold text-butter-200">
-                    {avatars[member.discordId] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={avatars[member.discordId]}
-                        alt={`Avatar de ${member.name}`}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      member.name.charAt(0)
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-white">{member.name}</p>
-                    <p className="text-xs text-slate-400">{member.role}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
       </section>
 
-      {/* Cómo empezar */}
-      <section aria-labelledby="como-empezar">
-        <h2 id="como-empezar" className="eyebrow mb-4">
-          Cómo empezar
-        </h2>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {steps.map(({ n, title, text, Icon, action, done }) => (
-            <li key={n}>
-              <button
-                type="button"
-                disabled={!action}
-                onClick={action ?? undefined}
-                className="glass group h-full w-full p-6 text-left transition hover:-translate-y-0.5 hover:border-butter-300/40 disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-white/10"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-butter-300/10 text-xl text-butter-300 transition group-hover:bg-butter-300 group-hover:text-ink-950 group-disabled:group-hover:bg-butter-300/10 group-disabled:group-hover:text-butter-300">
-                    <Icon />
-                  </span>
-                  {done ? (
-                    <span className="flex items-center gap-1 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wider text-emerald-300">
-                      <CheckIcon /> Listo
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(250px,.65fr)]">
+        <div className="glass p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="eyebrow">Acceso rápido</p>
+              <h2 className="mt-1 font-display text-xl font-semibold text-white">Aplicaciones</h2>
+            </div>
+            <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] text-slate-400">
+              Bogota City OS
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {STEPS.map(({ title, text, Icon, tab }) => {
+              const action = tab ? () => onTab(tab) : session ? undefined : () => signIn("discord");
+              const done = title === "Conecta tu Discord" && !!session;
+              return (
+                <button
+                  type="button"
+                  key={title}
+                  disabled={!action}
+                  onClick={action}
+                  className="glass-soft group min-h-36 p-4 text-left transition hover:border-blue-300/30 hover:bg-blue-400/[.08] disabled:cursor-default"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-10 w-10 place-items-center rounded-xl border border-blue-300/15 bg-blue-400/10 text-lg text-blue-200">
+                      <Icon />
                     </span>
-                  ) : (
-                    <span className="font-mono text-sm text-slate-600">{n}</span>
-                  )}
-                </div>
-                <h3 className="mt-5 font-display text-lg font-semibold text-white">{title}</h3>
-                <p className="mt-1.5 text-sm leading-6 text-slate-400">{text}</p>
-              </button>
+                    {done && <CheckIcon className="text-emerald-300" />}
+                  </div>
+                  <h3 className="mt-4 text-sm font-semibold text-white">{title}</h3>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">{text}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="glass flex flex-col justify-between gap-5 p-5 sm:p-6">
+          <div>
+            <p className="eyebrow">Conexión</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-white">Servidor ER:LC</h2>
+            <p className="mt-1 text-xs text-slate-400">Código para unirte a la sesión de roleplay.</p>
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/15 p-4">
+            <span className="font-mono text-3xl font-bold tracking-[.25em] text-blue-200">{SERVER_CODE}</span>
+            <button type="button" onClick={copyServerCode} className="btn-ghost !px-3 !py-2" aria-live="polite">
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? "Copiado" : "Copiar"}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="glass p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Comunidad</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-white">Junta Directiva</h2>
+          </div>
+          <p className="text-xs text-slate-400">Equipo de Bogota City Community</p>
+        </div>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {TEAM.map((member) => (
+            <li
+              key={member.discordId}
+              className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.025] p-3"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-blue-400/10 text-sm font-semibold text-blue-100">
+                {avatars[member.discordId] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatars[member.discordId]}
+                    alt={`Avatar de ${member.name}`}
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  member.name.charAt(0)
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-white">{member.name}</p>
+                <p className="truncate text-[10px] text-slate-400">{member.role}</p>
+              </div>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
     </div>
   );
