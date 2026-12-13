@@ -35,6 +35,8 @@ export default function VoiceCallPanel({
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState("");
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [connectionState, setConnectionState] = useState<RTCPeerConnectionState>("new");
+  const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
   const peerConnection = useRef<RTCPeerConnection | null>(null);
   const localStream = useRef<MediaStream | null>(null);
   const lastHeartbeat = useRef(0);
@@ -50,6 +52,8 @@ export default function VoiceCallPanel({
     pendingCandidates.current = [];
     seenSignalIds.current.clear();
     setRemoteStream(null);
+    setConnectionState("new");
+    setAudioPlaybackBlocked(false);
     setMuted(false);
   }, []);
 
@@ -70,14 +74,19 @@ export default function VoiceCallPanel({
       throw new Error("Este navegador no permite llamadas de voz. Usa HTTPS y concede acceso al micrófono.");
     }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    if (!stream.getAudioTracks().length) {
+      stream.getTracks().forEach((track) => track.stop());
+      throw new Error("El navegador no entregó una pista de micrófono.");
+    }
     localStream.current = stream;
     const connection = new RTCPeerConnection({
       iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
     });
     peerConnection.current = connection;
+    setConnectionState(connection.connectionState);
     stream.getTracks().forEach((track) => connection.addTrack(track, stream));
     connection.ontrack = (event) => {
-      if (event.streams[0]) setRemoteStream(event.streams[0]);
+      setRemoteStream(event.streams[0] ?? new MediaStream([event.track]));
     };
     connection.onicecandidate = (event) => {
       if (event.candidate) {
@@ -87,6 +96,7 @@ export default function VoiceCallPanel({
       }
     };
     connection.onconnectionstatechange = () => {
+      setConnectionState(connection.connectionState);
       if (connection.connectionState === "failed") {
         setError("No se pudo conectar el audio. Algunas redes requieren un servidor TURN.");
       }
@@ -95,7 +105,22 @@ export default function VoiceCallPanel({
   }, [sendSignal]);
 
   useEffect(() => {
-    if (audioRef.current) audioRef.current.srcObject = remoteStream;
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.srcObject = remoteStream;
+    if (!remoteStream) {
+      setAudioPlaybackBlocked(false);
+      return;
+    }
+    void audio.play().then(() => {
+      setAudioPlaybackBlocked(false);
+    }).catch((reason: unknown) => {
+      if (reason instanceof DOMException && reason.name === "NotAllowedError") {
+        setAudioPlaybackBlocked(true);
+      } else if (!(reason instanceof DOMException && reason.name === "AbortError")) {
+        setError("No se pudo reproducir el audio recibido en este dispositivo.");
+      }
+    });
   }, [remoteStream]);
 
   useEffect(() => {
@@ -289,6 +314,19 @@ export default function VoiceCallPanel({
     setMuted(nextMuted);
   };
 
+  const enableRemoteAudio = async () => {
+    try {
+      await audioRef.current?.play();
+      setAudioPlaybackBlocked(false);
+    } catch {
+      setError("Chrome no pudo activar el audio. Revisa el volumen y la salida de sonido del teléfono.");
+    }
+  };
+
+  const hasRemoteAudioTrack = Boolean(
+    remoteStream?.getAudioTracks().some((track) => track.readyState === "live"),
+  );
+
   return (
     <div className="space-y-2">
       {!call && conversation?.kind === "direct" && (
@@ -308,11 +346,19 @@ export default function VoiceCallPanel({
               <p className="text-sm font-semibold">
                 {call.role === "callee" && call.status === "RINGING"
                   ? `Llamada entrante de ${call.peerName}`
-                  : call.status === "ACTIVE"
-                    ? `En llamada con ${call.peerName}`
-                    : `Llamando a ${call.peerName}…`}
+                  : call.status !== "ACTIVE"
+                    ? `Llamando a ${call.peerName}…`
+                    : connectionState === "connected"
+                      ? `Audio conectado con ${call.peerName}`
+                      : connectionState === "failed" || connectionState === "disconnected"
+                        ? `Sin conexión de audio con ${call.peerName}`
+                        : `Conectando audio con ${call.peerName}…`}
               </p>
-              <p className="mt-1 text-[11px] text-emerald-100/70">Llamada de voz · requiere conexión segura HTTPS</p>
+              <p className="mt-1 text-[11px] text-emerald-100/70">
+                {call.status === "ACTIVE"
+                  ? `Micrófono ${muted ? "silenciado" : localStream.current?.getAudioTracks().some((track) => track.enabled) ? "activo" : "inactivo"}${hasRemoteAudioTrack ? " · pista remota recibida" : ""}`
+                  : "Llamada de voz · requiere conexión segura HTTPS"}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               {call.role === "callee" && call.status === "RINGING" ? (
@@ -322,6 +368,11 @@ export default function VoiceCallPanel({
                 </>
               ) : (
                 <>
+                  {audioPlaybackBlocked && (
+                    <button type="button" onClick={() => void enableRemoteAudio()} className="rounded-lg bg-blue-500/80 px-3 py-2 text-xs font-semibold">
+                      Activar audio
+                    </button>
+                  )}
                   {call.status === "ACTIVE" && (
                     <button type="button" onClick={toggleMute} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold">
                       {muted ? "Activar micrófono" : "Silenciar"}

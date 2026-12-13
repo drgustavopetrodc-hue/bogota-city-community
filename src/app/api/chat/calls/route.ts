@@ -24,26 +24,7 @@ export async function GET() {
     const citizen = await getCitizen(discordId);
     if (!citizen) return NextResponse.json({ error: "Registra una cédula para usar WhatsApp." }, { status: 409 });
     const expiresBefore = new Date(Date.now() - 60_000);
-    await Promise.all([
-      prisma.voiceCall.updateMany({
-        where: {
-          status: "RINGING",
-          createdAt: { lt: expiresBefore },
-          OR: [{ callerId: citizen.id }, { calleeId: citizen.id }],
-        },
-        data: { status: "MISSED", endedAt: new Date() },
-      }),
-      prisma.voiceCall.updateMany({
-        where: {
-          status: "ACTIVE",
-          updatedAt: { lt: expiresBefore },
-          OR: [{ callerId: citizen.id }, { calleeId: citizen.id }],
-        },
-        data: { status: "ENDED", endedAt: new Date() },
-      }),
-    ]);
-
-    const calls = await prisma.voiceCall.findMany({
+    const records = await prisma.voiceCall.findMany({
       where: {
         status: { in: ["RINGING", "ACTIVE"] },
         OR: [{ callerId: citizen.id }, { calleeId: citizen.id }],
@@ -54,6 +35,11 @@ export async function GET() {
         callee: { select: { id: true, nombres: true, apellidos: true } },
       },
     });
+    const calls = records.filter((call) =>
+      call.status === "RINGING"
+        ? call.createdAt >= expiresBefore
+        : call.updatedAt >= expiresBefore,
+    );
     return NextResponse.json({
       calls: calls.map((call) => {
         const peer = call.callerId === citizen.id ? call.callee : call.caller;

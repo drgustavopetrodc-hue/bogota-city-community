@@ -26,8 +26,8 @@ function isSignalPayload(type: SignalType, payload: unknown) {
   }
   return typeof payload.candidate === "string" &&
     payload.candidate.length <= 4_000 &&
-    (payload.sdpMid === null || typeof payload.sdpMid === "string") &&
-    (payload.sdpMLineIndex === null || typeof payload.sdpMLineIndex === "number");
+    (payload.sdpMid === undefined || payload.sdpMid === null || typeof payload.sdpMid === "string") &&
+    (payload.sdpMLineIndex === undefined || payload.sdpMLineIndex === null || typeof payload.sdpMLineIndex === "number");
 }
 
 async function getAuthorizedCall(callId: string, citizenId: string) {
