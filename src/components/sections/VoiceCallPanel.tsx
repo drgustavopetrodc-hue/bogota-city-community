@@ -37,6 +37,7 @@ export default function VoiceCallPanel({
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [connectionState, setConnectionState] = useState<RTCPeerConnectionState>("new");
   const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
+  const [peerReady, setPeerReady] = useState(false);
   const peerConnection = useRef<RTCPeerConnection | null>(null);
   const localStream = useRef<MediaStream | null>(null);
   const lastHeartbeat = useRef(0);
@@ -47,6 +48,7 @@ export default function VoiceCallPanel({
   const closeMedia = useCallback(() => {
     peerConnection.current?.close();
     peerConnection.current = null;
+    setPeerReady(false);
     localStream.current?.getTracks().forEach((track) => track.stop());
     localStream.current = null;
     pendingCandidates.current = [];
@@ -83,6 +85,7 @@ export default function VoiceCallPanel({
       iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
     });
     peerConnection.current = connection;
+    setPeerReady(true);
     setConnectionState(connection.connectionState);
     stream.getTracks().forEach((track) => connection.addTrack(track, stream));
     connection.ontrack = (event) => {
@@ -177,7 +180,7 @@ export default function VoiceCallPanel({
   useEffect(() => {
     const callId = call?.id;
     const role = call?.role;
-    if (!callId || !peerConnection.current) return;
+    if (!callId || !peerReady || !peerConnection.current) return;
     let active = true;
     const pollSignals = async () => {
       try {
@@ -220,7 +223,7 @@ export default function VoiceCallPanel({
       active = false;
       window.clearInterval(interval);
     };
-  }, [call?.id, call?.role, citizenId, sendSignal]);
+  }, [call?.id, call?.role, citizenId, peerReady, sendSignal]);
 
   useEffect(() => () => closeMedia(), [closeMedia]);
 
@@ -238,18 +241,18 @@ export default function VoiceCallPanel({
         }),
       );
       createdCallId = data.call.id;
-      const connection = await createPeerConnection(data.call.id);
-      const offer = await connection.createOffer();
-      await connection.setLocalDescription(offer);
-      if (connection.localDescription) {
-        await sendSignal(data.call.id, "OFFER", connection.localDescription.toJSON());
-      }
       setCall({
         id: data.call.id,
         role: "caller",
         peerName: conversation.name,
         status: "RINGING",
       });
+      const connection = await createPeerConnection(data.call.id);
+      const offer = await connection.createOffer();
+      await connection.setLocalDescription(offer);
+      if (connection.localDescription) {
+        await sendSignal(data.call.id, "OFFER", connection.localDescription.toJSON());
+      }
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "No se pudo iniciar la llamada.";
       setError(message);
