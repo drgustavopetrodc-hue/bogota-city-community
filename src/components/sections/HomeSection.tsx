@@ -26,13 +26,13 @@ const STEPS = [
     tab: null,
   },
   {
-    title: "Abre Ciudadanía",
-    text: "Consulta tu cédula, vehículos, inventario y trámites.",
+    title: "Abre Registraduría",
+    text: "Consulta la cédula de tu personaje ciudadano.",
     Icon: IdIcon,
     tab: "cedula" as const,
   },
   {
-    title: "Abre Economía",
+    title: "Abre Bancolombia",
     text: "Administra tus saldos, movimientos y facturas.",
     Icon: WalletIcon,
     tab: "economia" as const,

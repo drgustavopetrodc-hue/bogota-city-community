@@ -1,145 +1,230 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import type { PanelAccess, PanelId } from "@/lib/types";
-import { GoogleIcon, ShieldIcon } from "../icons";
-import { PanelCard } from "../panels/shared";
-import { EmptyState, SectionHeading } from "../ui";
+import { signIn } from "next-auth/react";
+import type { Session } from "next-auth";
+import { useMemo, useState } from "react";
+import type { PanelAccess, PanelId, Tab } from "@/lib/types";
+import { GoogleIcon } from "../icons";
+import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
 
-const PANELS: {
-  id: PanelId | "judicial";
-  label: string;
-  description: string;
-  href: string;
+type SearchResult = {
+  id: string;
+  title: string;
   address: string;
-}[] = [
+  description: string;
+  tab?: Tab;
+  href?: string;
+  panel?: PanelId;
+  service?: "denuncia";
+};
+
+const PUBLIC_RESULTS: SearchResult[] = [
   {
-    id: "ponal",
-    label: "Policía Nacional",
-    description: "Multas, capturas y antecedentes policiales.",
-    href: "/instituciones/ponal",
+    id: "ponal-public",
+    title: "Policía Nacional · consulta de antecedentes",
     address: "policianacional.gov.co",
+    description: "Consulta tus antecedentes y registros del personaje ciudadano.",
+    tab: "ponal",
   },
   {
-    id: "judicial",
-    label: "Fiscalía General",
-    description: "Gestión judicial y fiscal de la comunidad.",
-    href: "/instituciones/rama-judicial",
+    id: "fiscalia-public",
+    title: "Fiscalía General · presentar una denuncia",
     address: "www.fiscalia.gov.co",
+    description: "Presenta y consulta tus denuncias ciudadanas en Bogota City.",
+    service: "denuncia",
   },
   {
-    id: "movilidad",
-    label: "Secretaría de Movilidad",
-    description: "Solicitudes de licencia, vehículos y comparendos.",
-    href: "/instituciones/movilidad",
+    id: "movilidad-public",
+    title: "Secretaría Distrital de Movilidad",
     address: "www.movilidadbogota.gov.co",
-  },
-  {
-    id: "admin",
-    label: "Administración interna",
-    description: "Gestión de ciudadanos, saldos y actividad del portal.",
-    href: "/instituciones/administracion",
-    address: "portal interno · Bogota City",
+    description: "Solicita tu licencia de conducción y revisa su estado.",
+    tab: "movilidad",
   },
 ];
 
-export default function PanelsSection({ access }: { access: PanelAccess | null }) {
-  const [query, setQuery] = useState("");
-  const available = PANELS.filter((panel) =>
-    panel.id === "judicial"
-      ? access?.fiscalia || access?.judicatura
-      : access?.[panel.id],
-  );
-  const normalizedQuery = query.trim().toLocaleLowerCase("es-CO");
-  const results = available.filter((panel) =>
-    `${panel.label} ${panel.description} ${panel.address}`
-      .toLocaleLowerCase("es-CO")
-      .includes(normalizedQuery),
-  );
+const PRIVATE_RESULTS: SearchResult[] = [
+  {
+    id: "ponal-private",
+    title: "Policía Nacional · panel privado",
+    address: "policianacional.gov.co/panel",
+    description: "Herramientas de consulta y administración policial.",
+    href: "/instituciones/ponal",
+    panel: "ponal",
+  },
+  {
+    id: "fiscalia-private",
+    title: "Fiscalía General · gestión institucional",
+    address: "www.fiscalia.gov.co/gestion",
+    description: "Gestión de denuncias e investigaciones institucionales.",
+    href: "/instituciones/rama-judicial",
+    panel: "fiscalia",
+  },
+  {
+    id: "movilidad-private",
+    title: "Secretaría de Movilidad · panel privado",
+    address: "www.movilidadbogota.gov.co/panel",
+    description: "Administración de licencias, vehículos y comparendos.",
+    href: "/instituciones/movilidad",
+    panel: "movilidad",
+  },
+  {
+    id: "administracion-private",
+    title: "Bogota City · administración",
+    address: "portal interno · Bogota City",
+    description: "Gestión administrativa de ciudadanos y actividad del portal.",
+    href: "/instituciones/administracion",
+    panel: "admin",
+  },
+];
 
-  if (available.length === 0) {
+function GoogleWordmark() {
+  return (
+    <span aria-label="Google" className="select-none text-5xl font-medium tracking-tight sm:text-6xl">
+      <span className="text-[#4285f4]">G</span>
+      <span className="text-[#ea4335]">o</span>
+      <span className="text-[#fbbc05]">o</span>
+      <span className="text-[#4285f4]">g</span>
+      <span className="text-[#34a853]">l</span>
+      <span className="text-[#ea4335]">e</span>
+    </span>
+  );
+}
+
+export default function PanelsSection({
+  access,
+  session,
+  onTab,
+}: {
+  access: PanelAccess | null;
+  session: Session | null;
+  onTab: (tab: Tab) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [showComplaint, setShowComplaint] = useState(false);
+  const normalizedQuery = query.trim().toLocaleLowerCase("es-CO");
+  const results = useMemo(() => {
+    const privateResults = PRIVATE_RESULTS.filter(
+      (result) => result.panel && access?.[result.panel],
+    );
+    return [...PUBLIC_RESULTS, ...privateResults].filter((result) =>
+      `${result.title} ${result.description} ${result.address}`
+        .toLocaleLowerCase("es-CO")
+        .includes(normalizedQuery),
+    );
+  }, [access, normalizedQuery]);
+
+  if (showComplaint) {
     return (
-      <div className="stagger space-y-6">
-        <SectionHeading eyebrow="Google · aplicaciones" title="Páginas institucionales" />
-        <EmptyState
-          icon={<ShieldIcon />}
-          title="Sin acceso"
-          text="Tu cuenta de Discord no tiene un rol con acceso a los paneles institucionales."
-        />
+      <div className="min-h-full rounded-2xl bg-white p-5 text-slate-800 shadow-xl sm:p-8">
+        <button
+          type="button"
+          onClick={() => setShowComplaint(false)}
+          className="mb-6 text-sm font-medium text-blue-700 hover:underline"
+        >
+          ← Volver a Google
+        </button>
+        <div className="mb-5 flex items-center gap-3">
+          <GoogleIcon className="h-8 w-8" />
+          <div>
+            <p className="text-xs text-slate-500">www.fiscalia.gov.co › servicios › denuncias</p>
+            <h1 className="text-xl font-medium text-slate-900">Fiscalía General · servicio ciudadano</h1>
+          </div>
+        </div>
+        {session ? (
+          <CitizenJudicialForms />
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
+            <p className="text-sm text-slate-600">Conecta Discord para presentar y consultar tus denuncias.</p>
+            <button type="button" onClick={() => signIn("discord")} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">
+              Conectar Discord
+            </button>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="stagger space-y-6">
-      <header className="glass space-y-4 p-5 sm:p-7">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white">
-            <GoogleIcon className="h-7 w-7" />
+    <div className="min-h-full overflow-hidden rounded-2xl bg-white text-[#202124] shadow-xl">
+      <header className="flex items-center justify-between border-b border-[#dadce0] px-5 py-3 text-sm text-[#5f6368] sm:px-7">
+        <span className="font-medium">Buscar</span>
+        <div className="flex items-center gap-4">
+          <span className="hidden sm:inline">Bogota City Community</span>
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#f1f3f4] text-[#5f6368]">
+            <GoogleIcon className="h-5 w-5" />
           </span>
-          <div>
-            <p className="eyebrow">Aplicación del escritorio</p>
-            <h1 className="font-display text-2xl font-semibold text-white">Google</h1>
-          </div>
         </div>
-        <label className="windows-google-search">
-          <GoogleIcon className="h-5 w-5 shrink-0" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar paneles institucionales"
-            aria-label="Buscar paneles institucionales"
-          />
-          <span className="hidden text-xs text-slate-400 sm:inline">Buscar</span>
-        </label>
-        <p className="text-xs leading-5 text-slate-400">
-          Acceso a los paneles privados de roleplay. Se abrirán dentro de este portal y requieren el rol correspondiente en Discord.
-        </p>
       </header>
 
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold text-white">
-            {normalizedQuery ? "Resultados" : "Paneles disponibles"}
-          </h2>
-          <span className="text-xs text-slate-400">{results.length} páginas</span>
-        </div>
-        {results.length === 0 ? (
-          <p className="glass rounded-xl px-4 py-8 text-center text-sm text-slate-400">
-            No se encontraron paneles con esa búsqueda.
+      <div className="mx-auto max-w-5xl px-5 pb-10 sm:px-8">
+        <div className="flex flex-col items-center pt-9 sm:pt-12">
+          <GoogleWordmark />
+          <label className="mt-7 flex h-12 w-full max-w-[620px] items-center gap-3 rounded-full border border-[#dfe1e5] px-4 shadow-sm transition hover:shadow-md focus-within:shadow-md">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 fill-[#9aa0a6]" aria-hidden="true">
+              <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.71.71l.27.28v.78L20 21.49 21.49 20l-5.99-6Zm-5 0A4.5 4.5 0 1 1 10.5 5a4.5 4.5 0 0 1 0 9Z" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar páginas institucionales"
+              aria-label="Buscar páginas institucionales"
+              className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#202124] outline-none placeholder:text-[#80868b]"
+            />
+            <GoogleIcon className="h-5 w-5 shrink-0" />
+          </label>
+          <p className="mt-4 text-center text-xs text-[#70757a]">
+            Busca servicios ciudadanos y paneles internos de roleplay
           </p>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {results.map((panel) => (
-              <Link key={panel.id} href={panel.href} className="group transition hover:-translate-y-0.5">
-                <PanelCard title={panel.label}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <span className="grid h-6 w-6 place-items-center rounded-md bg-emerald-400/10 text-emerald-300" aria-hidden="true">
-                      <span className="text-xs">🔒</span>
-                    </span>
-                    <span className="truncate font-mono text-xs text-blue-200">{panel.address}</span>
-                  </div>
-                  <p className="text-sm text-slate-400">{panel.description}</p>
-                  <div className="mt-4 flex items-center justify-between gap-3">
-                    <span className="rounded-full border border-blue-300/15 bg-blue-400/10 px-2.5 py-1 text-[10px] font-semibold text-blue-200">
-                      Panel privado · RP
-                    </span>
-                    <span className="text-xs font-semibold text-blue-300 group-hover:text-blue-200">
-                      Abrir en el portal →
-                    </span>
-                  </div>
-                </PanelCard>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+        </div>
 
-      <p className="rounded-xl border border-blue-300/10 bg-blue-400/[.04] px-4 py-3 text-xs leading-5 text-slate-400">
-        Los dominios se muestran como nombres de acceso para esta simulación de roleplay. Los paneles y sus datos están alojados dentro de Bogota City Community; no son sitios oficiales del Gobierno.
-      </p>
+        <div className="mx-auto mt-10 max-w-3xl">
+          <div className="mb-4 flex items-center justify-between border-b border-[#dadce0] pb-3">
+            <p className="text-sm text-[#70757a]">
+              {normalizedQuery ? `Resultados para “${query.trim()}”` : "Páginas institucionales"}
+            </p>
+            <span className="text-xs text-[#70757a]">{results.length} resultados</span>
+          </div>
+          {results.length ? (
+            <ol className="space-y-6">
+              {results.map((result) => {
+                const contents = (
+                  <>
+                    <p className="truncate text-xs text-[#3c4043]">{result.address} <span className="text-[#70757a]">› Bogota City</span></p>
+                    <h2 className="mt-1 text-xl font-normal text-[#1a0dab] group-hover:underline">{result.title}</h2>
+                    <p className="mt-1 text-sm leading-6 text-[#4d5156]">{result.description}</p>
+                    {result.panel && <p className="mt-1 text-xs text-[#70757a]">Acceso de personal · protegido por roles de Discord</p>}
+                  </>
+                );
+                return (
+                  <li key={result.id}>
+                    {result.href ? (
+                      <Link href={result.href} className="group block max-w-2xl">{contents}</Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (result.service === "denuncia") setShowComplaint(true);
+                          else if (result.tab) onTab(result.tab);
+                        }}
+                        className="group block max-w-2xl text-left"
+                      >
+                        {contents}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="py-12 text-center text-sm text-[#70757a]">No se encontraron páginas para esa búsqueda.</p>
+          )}
+        </div>
+        <p className="mx-auto mt-10 max-w-3xl border-t border-[#dadce0] pt-4 text-xs leading-5 text-[#70757a]">
+          Simulación de Google para Bogota City Community. Estos servicios pertenecen al roleplay y no son sitios oficiales del Gobierno colombiano.
+        </p>
+      </div>
     </div>
   );
 }

@@ -60,10 +60,14 @@ src/
 Para ajustar las mariposas, edita `ButterflyBackground.tsx` (cantidad: `target`,
 velocidad: `speed`, tamaño: `scale`). Los colores del sitio están en `tailwind.config.ts`.
 
-## Páginas institucionales (Policía, Movilidad, Rama Judicial, Administración)
+## Acceso al portal y páginas institucionales
 
-El acceso se decide por los **roles del servidor de Discord**. Agrega estas variables
-(para validar acceso se admiten varios IDs separados por coma). El bot debe estar dentro del servidor:
+El portal completo, sus aplicaciones, paneles y API están restringidos al rol de
+**Junta Directiva**. El ID de ese rol debe estar configurado en
+`DISCORD_ROLE_ADMIN`; otros roles del servidor no habilitan acceso al portal. La
+validación se hace en servidor para cada página y API. El bot debe estar dentro
+del servidor y tener permiso para consultar sus miembros. Agrega estas variables
+(se admiten varios IDs separados por coma):
 
 ```env
 DISCORD_BOT_TOKEN="token-del-bot"
@@ -71,7 +75,7 @@ DISCORD_GUILD_ID="id-del-servidor"
 DISCORD_ROLE_PONAL="id-del-rol"
 DISCORD_ROLE_MOVILIDAD="id-del-rol"
 DISCORD_ROLE_CORTE="id-del-rol"
-DISCORD_ROLE_ADMIN="id-del-rol"   # el admin entra a todos los paneles
+DISCORD_ROLE_ADMIN="id-del-rol-junta-directiva"
 DISCORD_ROLE_FISCALIA="id-del-rol-fiscalia"
 DISCORD_ROLE_FISCALIA_MANDO="id-del-rol-alto-mando-fiscalia"
 DISCORD_ROLE_JUDICATURA="id-del-rol-judicatura"
@@ -86,17 +90,15 @@ Después de actualizar el esquema de la base de datos, sincronízalo con:
 npm run db:sync
 ```
 
-La página de Rama Judicial separa Fiscalía General y Judicatura. Los roles
-`DISCORD_ROLE_FISCALIA` y `DISCORD_ROLE_JUDICATURA` dan acceso a la operación
-diaria; `DISCORD_ROLE_FISCALIA_MANDO` y `DISCORD_ROLE_JUDICATURA_MANDO` habilitan
-la gestión interna de personal y postulaciones de su respectiva área. El antiguo
-`DISCORD_ROLE_CORTE` se conserva como acceso general a Judicatura. La gestión
-de personal es un registro interno. La aprobación de una postulación asigna
-automáticamente el rol configurado en `DISCORD_ROLE_FISCALIA` o
-`DISCORD_ROLE_JUDICATURA`; configura un único ID de rol por variable y asegúrate
-de que el rol del bot esté por encima de ese rol en Discord.
+La página de Rama Judicial separa Fiscalía General y Judicatura. Los controles
+de rol institucional siguen aplicándose dentro de esos paneles, además del
+requisito global de Junta Directiva. La gestión de personal es un registro
+interno. La aprobación de una postulación asigna automáticamente el rol
+configurado en `DISCORD_ROLE_FISCALIA` o `DISCORD_ROLE_JUDICATURA`; configura un
+único ID por variable y asegúrate de que el rol del bot esté por encima de esos
+roles en Discord.
 
-Las denuncias ciudadanas están en **Ciudadanía → Trámites**. Los formularios de
+Las denuncias ciudadanas están en **Google → Fiscalía** o en **Trámites**. Los formularios de
 postulación no aparecen en la navegación del portal. Al abrir o cerrar una
 convocatoria se publica un mensaje Components V2 en el canal configurado, con
 el logo institucional y un botón al formulario. Los formularios son
@@ -116,9 +118,9 @@ postulantes: los altos mandos deciden desde ese panel.
 
 Las páginas independientes son `/instituciones/ponal`,
 `/instituciones/movilidad`, `/instituciones/rama-judicial` y
-`/instituciones/administracion`. Se accede desde **Paneles** en el portal.
-Cada ruta valida la sesión de Discord y el rol correspondiente en el servidor;
-las API también vuelven a comprobar los permisos en cada operación.
+`/instituciones/administracion`. Se accede desde **Google** en el portal. Cada
+ruta valida la sesión de Discord y el rol Junta Directiva; las API también
+vuelven a comprobar los permisos en cada operación.
 
 ## Bot y portal en Bot-Hosting.net
 

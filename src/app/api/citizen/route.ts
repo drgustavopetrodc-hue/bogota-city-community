@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getSharedGuildId, syncSharedCitizen } from "@/lib/shared-citizen";
 import { hasActiveSanction } from "@/lib/access";
 import { listSanctions } from "@/lib/sanctions";
+import { ensurePhoneNumber } from "@/lib/phone-number";
 
 const placeholderAvatar =
   "https://placehold.co/150x150/0f172a/f59e0b?text=SIN+FOTO";
@@ -186,9 +187,10 @@ export async function GET() {
         citizen = { ...citizen, robloxAvatarUrl: avatar.url };
       }
     }
+    const phoneNumber = citizen ? await ensurePhoneNumber(citizen.id) : null;
     const sanciones = await listSanctions(guildId, discordId);
     return NextResponse.json({
-      citizen,
+      citizen: citizen ? { ...citizen, phoneNumber } : null,
       sanciones,
       activeCharacter,
       hasSecondCharacter: secondCharacters.length > 0,
@@ -362,7 +364,11 @@ export async function POST(request: Request) {
          ${input.expedicion.toLocaleUpperCase("es-CO")})`);
       return citizen;
     });
-    return NextResponse.json({ citizen, activeCharacter: 1, hasSecondCharacter: characterSlot === 2 }, { status: 201 });
+    const phoneNumber = await ensurePhoneNumber(citizen.id);
+    return NextResponse.json(
+      { citizen: { ...citizen, phoneNumber }, activeCharacter: 1, hasSecondCharacter: characterSlot === 2 },
+      { status: 201 },
+    );
   } catch (error) {
     if (error instanceof RegistrationError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

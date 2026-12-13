@@ -35,6 +35,45 @@ model Citizen {
   facturasVehiculares VehiclePermitInvoice[]
   casos           CourtCase[]
   denuncias       JudicialComplaint[]
+  chatsLeft       ChatConversation[] @relation("ChatLeft")
+  chatsRight      ChatConversation[] @relation("ChatRight")
+  chatMessages    ChatMessage[] @relation("ChatSender")
+  phoneLine       CitizenPhone?
+}
+
+model CitizenPhone {
+  id          String   @id @default(cuid())
+  citizenId   String   @unique
+  citizen     Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  phoneNumber String   @unique
+  createdAt   DateTime @default(now())
+}
+
+model ChatConversation {
+  id            String       @id @default(cuid())
+  leftCitizenId String
+  leftCitizen   Citizen      @relation("ChatLeft", fields: [leftCitizenId], references: [id], onDelete: Cascade)
+  rightCitizenId String
+  rightCitizen  Citizen      @relation("ChatRight", fields: [rightCitizenId], references: [id], onDelete: Cascade)
+  messages      ChatMessage[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([leftCitizenId, rightCitizenId])
+  @@index([leftCitizenId, updatedAt])
+  @@index([rightCitizenId, updatedAt])
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         Citizen          @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
 }
 
 model Transaction {

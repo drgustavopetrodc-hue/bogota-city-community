@@ -45,7 +45,7 @@ export default function EconomySection({
   if (!session) {
     return (
       <div className="stagger space-y-6">
-        <SectionHeading eyebrow="Banca ciudadana" title="Economía" />
+        <SectionHeading eyebrow="Bancolombia · banca ciudadana" title="Bancolombia" />
         <EmptyState
           icon={<WalletIcon />}
           title="Consulta tu cuenta"
@@ -64,7 +64,7 @@ export default function EconomySection({
   if (!citizen) {
     return (
       <div className="stagger space-y-6">
-        <SectionHeading eyebrow="Banca ciudadana" title="Economía" />
+        <SectionHeading eyebrow="Bancolombia · banca ciudadana" title="Bancolombia" />
         <EmptyState
           icon={<IdIcon />}
           title="Primero, tu cédula"
@@ -97,8 +97,8 @@ export default function EconomySection({
   return (
     <div className="stagger space-y-6">
       <SectionHeading
-        eyebrow="Banca ciudadana"
-        title="Economía"
+        eyebrow="Bancolombia · banca ciudadana"
+        title="Bancolombia"
         description={`Cuenta asociada a la C.C. ${citizen.nuip}`}
       />
 
@@ -108,7 +108,7 @@ export default function EconomySection({
         <Balance label="Multas judiciales" value={citizen.multas} danger={citizen.multas > 0} />
       </div>
 
-      <div role="tablist" aria-label="Subsecciones de Economía" className="flex flex-wrap gap-1 rounded-xl bg-black/25 p-1 sm:inline-flex">
+      <div role="tablist" aria-label="Secciones de Bancolombia" className="flex flex-wrap gap-1 rounded-xl bg-black/25 p-1 sm:inline-flex">
         {([
           { id: "banco", label: "Operaciones bancarias" },
           { id: "facturas", label: `Facturas${invoices.length ? ` (${invoices.length})` : ""}` },

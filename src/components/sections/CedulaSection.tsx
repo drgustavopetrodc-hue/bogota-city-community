@@ -11,13 +11,7 @@ import { PanelCard } from "../panels/shared";
 import CitizenCard from "../CitizenCard";
 import { CheckIcon, DiscordIcon, DownloadIcon, IdIcon, RefreshIcon } from "../icons";
 import { EmptyState, FormField, SectionHeading, SelectField } from "../ui";
-import AntecedentsSection from "./AntecedentsSection";
-import LicenseApplicationSection from "./LicenseApplicationSection";
-import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
 import SanctionsHistory from "./SanctionsHistory";
-import CitizenInventorySection from "./CitizenInventorySection";
-import CitizenVehiclesSection from "./CitizenVehiclesSection";
-import VehiclePermitSection from "./VehiclePermitSection";
 
 const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((value) => ({
   value,
@@ -47,146 +41,15 @@ type CiudadaniaProps = {
   notify: (type: "success" | "error", text: string) => void;
 };
 
-type Subsection = "cedula" | "antecedentes" | "inventario" | "vehiculos" | "tramites";
-type Tramite = "licencia" | "denuncia" | "soat" | "tecnomecanica";
-
 export default function CedulaSection(props: CiudadaniaProps) {
-  const [subsection, setSubsection] = useState<Subsection>("cedula");
-  const [tramite, setTramite] = useState<Tramite | null>(null);
-  const suspended = props.sanciones.some((sanction) => sanction.status === "ACTIVA");
-  const sections: { id: Subsection; label: string }[] = [
-    { id: "cedula", label: "Cédula" },
-    { id: "antecedentes", label: "Antecedentes" },
-    { id: "inventario", label: "Mi inventario" },
-    { id: "vehiculos", label: "Mis vehículos" },
-    { id: "tramites", label: "Trámites" },
-  ];
-
-  if (!props.session) return <CedulaContent {...props} />;
-
-  const selectSection = (next: Subsection) => {
-    setSubsection(next);
-    if (next !== "tramites") setTramite(null);
-  };
-
   return (
     <div className="stagger space-y-6">
-      <SectionHeading eyebrow="Servicios ciudadanos" title="Ciudadanía" description="Consulta tu información y realiza trámites ciudadanos." />
-      <div role="tablist" aria-label="Subsecciones de Ciudadanía" className="flex flex-wrap gap-1 rounded-xl bg-black/25 p-1 sm:inline-flex">
-        {sections.map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            role="tab"
-            aria-selected={subsection === section.id}
-            onClick={() => selectSection(section.id)}
-            className={`rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-              subsection === section.id ? "bg-butter-300 text-ink-950" : "text-slate-300 hover:bg-white/10"
-            }`}
-          >
-            {section.label}
-          </button>
-        ))}
-      </div>
-      {subsection === "cedula" && <CedulaContent {...props} />}
-      {subsection === "antecedentes" && (
-        <AntecedentsSection
-          citizen={props.citizen}
-          sanctions={props.sanciones}
-          suspended={suspended}
-          loading={props.loading}
-          payFine={props.payFine}
-        />
-      )}
-      {subsection === "inventario" && <CitizenInventorySection citizen={props.citizen} />}
-      {subsection === "vehiculos" && (
-        <CitizenVehiclesSection
-          citizen={props.citizen}
-          loading={props.loading}
-          purchaseVehicle={props.purchaseVehicle}
-        />
-      )}
-      {subsection === "tramites" && (
-        <TramitesSection
-          {...props}
-          suspended={suspended}
-          tramite={tramite}
-          setTramite={setTramite}
-        />
-      )}
-    </div>
-  );
-}
-
-function TramitesSection({
-  citizen,
-  loading,
-  suspended,
-  notify,
-  purchaseVehiclePermit,
-  tramite,
-  setTramite,
-}: CiudadaniaProps & {
-  suspended: boolean;
-  tramite: Tramite | null;
-  setTramite: (tramite: Tramite | null) => void;
-}) {
-  if (!tramite) {
-    const options: { id: Tramite; title: string; description: string }[] = [
-      { id: "licencia", title: "Registrar licencia", description: "Presenta el examen y envía la solicitud de licencia de conducción." },
-      { id: "denuncia", title: "Presentar denuncia", description: "Abre el formulario de denuncia para la Fiscalía." },
-      { id: "soat", title: "Comprar SOAT", description: "Compra o renueva el SOAT de uno de tus vehículos." },
-      { id: "tecnomecanica", title: "Comprar tecnomecánica", description: "Compra o renueva la revisión tecnomecánica de un vehículo." },
-    ];
-    return (
-      <div className="grid gap-4 sm:grid-cols-2">
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            onClick={() => setTramite(option.id)}
-            className="glass p-5 text-left transition hover:border-butter-300/30 hover:bg-white/[0.06]"
-          >
-            <span className="block font-display text-lg font-semibold text-white">{option.title}</span>
-            <span className="mt-2 block text-sm leading-6 text-slate-400">{option.description}</span>
-            <span className="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-butter-300">
-              Abrir trámite →
-            </span>
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <button type="button" className="btn-ghost" onClick={() => setTramite(null)}>
-        ← Volver a trámites
-      </button>
-      {tramite === "licencia" && (
-        <LicenseApplicationSection
-          citizenExists={Boolean(citizen)}
-          suspended={suspended}
-          notify={notify}
-        />
-      )}
-      {tramite === "denuncia" && <CitizenJudicialForms />}
-      {tramite === "soat" && (
-        <VehiclePermitSection
-          citizen={citizen}
-          loading={loading}
-          type="SOAT"
-          purchasePermit={purchaseVehiclePermit}
-        />
-      )}
-      {tramite === "tecnomecanica" && (
-        <VehiclePermitSection
-          citizen={citizen}
-          loading={loading}
-          type="TECNOMECANICA"
-          purchasePermit={purchaseVehiclePermit}
-        />
-      )}
+      <SectionHeading
+        eyebrow="Registro civil · Bogotá D.C."
+        title="Registraduría Nacional"
+        description="Consulta y administra la cédula de tu personaje ciudadano."
+      />
+      <CedulaContent {...props} />
     </div>
   );
 }

@@ -25,10 +25,12 @@ export default function CitizenVehiclesSection({
   citizen,
   loading,
   purchaseVehicle,
+  mode = "all",
 }: {
   citizen: Citizen | null;
   loading: boolean;
   purchaseVehicle: (catalogId: string, color: string) => Promise<boolean>;
+  mode?: "all" | "inventory" | "dealer";
 }) {
   const [color, setColor] = useState("Negro");
   const [openGroup, setOpenGroup] = useState<number | null>(0);
@@ -36,7 +38,7 @@ export default function CitizenVehiclesSection({
 
   return (
     <div className="space-y-6">
-      <PanelCard title="Mis vehículos">
+      {mode !== "dealer" && <PanelCard title="Mis vehículos">
         {!citizen ? (
           <p className="text-sm text-slate-400">Emite tu cédula para comprar y registrar vehículos.</p>
         ) : vehicles.length === 0 ? (
@@ -57,9 +59,9 @@ export default function CitizenVehiclesSection({
             ))}
           </ul>
         )}
-      </PanelCard>
+      </PanelCard>}
 
-      <PanelCard title="Comprar vehículo">
+      {mode !== "inventory" && <PanelCard title="Comprar vehículo">
         <p className="mb-5 text-sm text-slate-400">
           El costo final incluye el valor del vehículo y $ {money.format(VEHICLE_REGISTRATION_FEE)} COP por registro y placa.
           El pago se descuenta primero del efectivo y luego del banco.
@@ -114,7 +116,7 @@ export default function CitizenVehiclesSection({
             </details>
           ))}
         </div>
-      </PanelCard>
+      </PanelCard>}
     </div>
   );
 }

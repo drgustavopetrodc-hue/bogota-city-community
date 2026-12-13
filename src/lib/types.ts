@@ -1,4 +1,16 @@
-export type Tab = "inicio" | "cedula" | "economia" | "google";
+export type Tab =
+  | "inicio"
+  | "google"
+  | "whatsapp"
+  | "economia"
+  | "cedula"
+  | "ponal"
+  | "movilidad"
+  | "soat"
+  | "tienda"
+  | "concesionario"
+  | "inventario"
+  | "tramites";
 
 export type Message = { type: "success" | "error"; text: string };
 
@@ -24,6 +36,7 @@ export type VehicleInvoice = {
 };
 
 export type Citizen = {
+  phoneNumber?: string | null;
   nuip: string;
   nombres: string;
   apellidos: string;
@@ -47,6 +60,22 @@ export type Citizen = {
   vehiculos?: PanelVehicle[];
   inventario?: InventoryItem[];
   casos?: PanelCase[];
+};
+
+export type ChatSummary = {
+  id: string;
+  phoneNumber: string;
+  name: string;
+  lastMessage: { body: string; createdAt: string; senderId: string } | null;
+  updatedAt: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  body: string;
+  createdAt: string;
+  senderId: string;
+  senderName: string;
 };
 
 export type InventoryItem = {

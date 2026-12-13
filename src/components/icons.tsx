@@ -57,6 +57,34 @@ export const WalletIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const CarIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m3 13 1.8-5.2A2.5 2.5 0 0 1 7.2 6h9.6a2.5 2.5 0 0 1 2.4 1.8L21 13v5h-2v-2H5v2H3v-5Z" />
+    <path d="M4 13h16M7 16h.01M17 16h.01" />
+  </Icon>
+);
+
+export const StoreIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 10v10h16V10M3 4h18l-1 6a3 3 0 0 1-5 1 3 3 0 0 1-6 0 3 3 0 0 1-5-1L3 4Z" />
+    <path d="M9 20v-5h6v5" />
+  </Icon>
+);
+
+export const ClipboardIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="5" y="5" width="14" height="16" rx="2" />
+    <path d="M9 5V3h6v2M8 10h8M8 14h8M8 18h5" />
+  </Icon>
+);
+
+export const WhatsAppIcon = (p: IconProps) => (
+  <svg viewBox="0 0 32 32" width="1em" height="1em" fill="none" aria-hidden="true" {...p}>
+    <path fill="currentColor" d="M16 3.2A12.6 12.6 0 0 0 5.2 22.3L3.5 28.5l6.4-1.7A12.6 12.6 0 1 0 16 3.2Z" />
+    <path d="M11.5 9.5c-.3-.7-.6-.7-.9-.7h-.8c-.3 0-.8.1-1.2.6-.4.4-1.5 1.5-1.5 3.6s1.5 4.1 1.7 4.4c.2.3 2.9 4.7 7.1 6.4 3.5 1.4 4.2 1.1 5 .9.8-.1 2.4-1 2.8-2 .4-1 .4-1.8.3-2-.1-.2-.4-.3-.8-.5l-2.7-1.3c-.4-.1-.6-.2-.9.2-.3.4-1 1.3-1.3 1.6-.2.3-.5.3-.9.1-.4-.2-1.8-.7-3.4-2.2-1.3-1.1-2.1-2.5-2.4-2.9-.2-.4 0-.6.2-.8.2-.2.4-.5.6-.7.2-.2.3-.5.4-.6.1-.3 0-.5 0-.7l-1.3-3.2Z" fill="#fff" />
+  </svg>
+);
+
 export const CopyIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="9" y="9" width="11" height="11" rx="2" />

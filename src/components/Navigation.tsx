@@ -5,8 +5,19 @@ import type { Session } from "next-auth";
 import { useEffect, useState } from "react";
 import type { ComponentType, SVGProps } from "react";
 import type { Citizen, Tab } from "@/lib/types";
-import { ButterflyLogo, DiscordIcon, GoogleIcon, HomeIcon, IdIcon, WalletIcon } from "./icons";
-import { WhatsAppMark } from "./WindowsDesktop";
+import {
+  ButterflyLogo,
+  CarIcon,
+  ClipboardIcon,
+  DiscordIcon,
+  GoogleIcon,
+  HomeIcon,
+  IdIcon,
+  ShieldIcon,
+  StoreIcon,
+  WalletIcon,
+  WhatsAppIcon,
+} from "./icons";
 
 export const TABS: {
   id: Tab;
@@ -14,9 +25,17 @@ export const TABS: {
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
 }[] = [
   { id: "inicio", label: "Inicio", Icon: HomeIcon },
-  { id: "cedula", label: "Ciudadanía", Icon: IdIcon },
-  { id: "economia", label: "Economía", Icon: WalletIcon },
   { id: "google", label: "Google", Icon: GoogleIcon },
+  { id: "whatsapp", label: "WhatsApp", Icon: WhatsAppIcon },
+  { id: "economia", label: "Bancolombia", Icon: WalletIcon },
+  { id: "cedula", label: "Registraduría", Icon: IdIcon },
+  { id: "ponal", label: "PONAL", Icon: ShieldIcon },
+  { id: "movilidad", label: "Movilidad", Icon: CarIcon },
+  { id: "soat", label: "SOAT", Icon: ShieldIcon },
+  { id: "tienda", label: "Tienda", Icon: StoreIcon },
+  { id: "concesionario", label: "Concesionario", Icon: CarIcon },
+  { id: "inventario", label: "Mi inventario", Icon: ClipboardIcon },
+  { id: "tramites", label: "Trámites", Icon: ClipboardIcon },
 ];
 
 type HeaderProps = {
@@ -123,16 +142,6 @@ export function MobileNav({
             <Icon />
           </button>
         ))}
-        <a
-          href="https://web.whatsapp.com"
-          target="_blank"
-          rel="noreferrer"
-          title="WhatsApp Web"
-          aria-label="Abrir WhatsApp Web en otra pestaña"
-          className="windows-taskbar-app whatsapp-taskbar-app"
-        >
-          <WhatsAppMark />
-        </a>
       </div>
       <div className="windows-tray" aria-label="Estado del sistema">
         <span className="hidden sm:inline">ESP</span>

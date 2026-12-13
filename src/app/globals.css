@@ -285,11 +285,14 @@ body {
 
 .windows-desktop-shortcuts {
   display: flex;
+  max-height: 100%;
   align-content: start;
   align-items: center;
   flex-direction: column;
   gap: 10px;
+  overflow-y: auto;
   padding: 12px 0;
+  scrollbar-width: thin;
 }
 
 .windows-desktop-shortcut {
@@ -572,7 +575,16 @@ body {
 .windows-taskbar-app:active { transform: scale(.93); }
 .windows-start-button svg { width: 21px; height: 21px; color: #60a5fa; }
 .windows-taskbar-divider { width: 1px; height: 26px; background: rgba(219, 234, 254, .15); }
-.windows-taskbar-apps { display: flex; align-items: center; gap: 4px; }
+.windows-taskbar-apps {
+  display: flex;
+  max-width: calc(100vw - 250px);
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.windows-taskbar-apps::-webkit-scrollbar { display: none; }
 .windows-taskbar-app svg { width: 21px; height: 21px; }
 
 .windows-taskbar-app.is-active::after {
@@ -697,7 +709,7 @@ body {
   .windows-user-avatar { width: 29px; height: 29px; flex-basis: 29px; }
   .windows-signout { padding: 6px; font-size: 9px; }
   .windows-workspace { display: flex; flex-direction: column; gap: 7px; }
-  .windows-desktop-shortcuts { flex: 0 0 auto; flex-direction: row; justify-content: center; gap: 3px; overflow-x: auto; padding: 0 0 5px; }
+  .windows-desktop-shortcuts { max-height: none; flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 3px; overflow-x: auto; overflow-y: hidden; padding: 0 0 5px; }
   .windows-desktop-shortcut { width: 64px; min-width: 58px; min-height: 62px; gap: 3px; font-size: 8px; }
   .windows-shortcut-icon,
   .windows-native-app-icon,
@@ -712,7 +724,7 @@ body {
   .windows-taskbar { height: 56px; gap: 5px; }
   .windows-start-button,
   .windows-taskbar-app { width: 37px; height: 39px; flex-basis: 37px; }
-  .windows-taskbar-apps { gap: 1px; }
+  .windows-taskbar-apps { max-width: calc(100vw - 105px); gap: 1px; }
   .windows-tray { right: 8px; gap: 5px; }
   .windows-clock { min-width: 48px; font-size: 9px; }
   .windows-start-menu { bottom: 64px; padding: 16px; }

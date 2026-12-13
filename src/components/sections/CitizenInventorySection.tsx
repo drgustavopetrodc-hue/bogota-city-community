@@ -41,6 +41,27 @@ export default function CitizenInventorySection({ citizen }: { citizen: Citizen 
         </ul>
       )}
 
+      <section className="glass-soft mt-5 space-y-3 p-4">
+        <h2 className="font-display text-lg font-semibold text-white">Vehículos registrados</h2>
+        {!vehicles.length ? (
+          <p className="text-sm text-slate-400">Todavía no tienes vehículos registrados.</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {vehicles.map((vehicle) => (
+              <li key={vehicle.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-black/10 p-3">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-white">{vehicle.marca} {vehicle.modelo}</span>
+                  <span className="mt-1 block text-xs text-slate-400">
+                    Placa <span className="font-mono font-bold text-butter-300">{vehicle.placa}</span> · {vehicle.color}
+                  </span>
+                </span>
+                <Badge>{vehicle.estado}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="glass-soft mt-5 space-y-4 p-4">
         <h2 className="font-display text-lg font-semibold text-white">Licencias y permisos</h2>
         {licenses.length === 0 && !vehicles.some((vehicle) => vehicle.permisos?.length) ? (

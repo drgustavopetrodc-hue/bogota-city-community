@@ -38,7 +38,7 @@ function GoogleMark() {
 
 function ShortcutIcon({ app }: { app: AppLink }) {
   if (app.id === "google") return <GoogleMark />;
-  if (app.href === "https://web.whatsapp.com") {
+  if (app.id === "whatsapp") {
     return <span className="windows-whatsapp-mark"><WhatsAppMark /></span>;
   }
   const Icon = app.Icon;
@@ -62,12 +62,6 @@ export function DesktopShortcuts({
 }) {
   const shortcuts: AppLink[] = [
     ...tabs,
-    {
-      id: "whatsapp",
-      label: "WhatsApp",
-      description: "Mensajería personal",
-      href: "https://web.whatsapp.com",
-    },
   ];
 
   return (
@@ -139,12 +133,6 @@ export function WindowsStartMenu({
   const [query, setQuery] = useState("");
   const apps: AppLink[] = [
     ...tabs,
-    {
-      id: "whatsapp",
-      label: "WhatsApp",
-      description: "WhatsApp Web",
-      href: "https://web.whatsapp.com",
-    },
   ];
   const filtered = useMemo(() => {
     const value = query.trim().toLocaleLowerCase("es-CO");
