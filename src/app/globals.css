@@ -654,6 +654,34 @@ body {
 .windows-start-footer button { width: 31px; height: 31px; border-radius: 8px; font-size: 17px; }
 .windows-start-footer button:hover { background: rgba(255, 255, 255, .1); }
 
+.windows-google-search {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(191, 219, 254, .2);
+  border-radius: 999px;
+  padding: 0 16px;
+  background: rgba(2, 12, 26, .42);
+  color: #93c5fd;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.windows-google-search:focus-within {
+  border-color: rgba(96, 165, 250, .72);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, .12);
+}
+
+.windows-google-search input {
+  width: 100%;
+  outline: none;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 13px;
+}
+
+.windows-google-search input::placeholder { color: #879bb2; }
+
 @keyframes windows-menu-in {
   from { opacity: 0; transform: translate(-50%, 8px) scale(.98); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }

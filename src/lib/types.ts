@@ -1,4 +1,4 @@
-export type Tab = "inicio" | "cedula" | "economia" | "paneles";
+export type Tab = "inicio" | "cedula" | "economia" | "google";
 
 export type Message = { type: "success" | "error"; text: string };
 

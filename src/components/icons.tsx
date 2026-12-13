@@ -29,6 +29,17 @@ export const HomeIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const GoogleIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20.2 12.2a8.3 8.3 0 1 1-2.3-5.7" stroke="#4285F4" strokeWidth="3" />
+    <path d="M17.9 6.5a8.3 8.3 0 0 1 2.3 5.7h-8" stroke="#34A853" strokeWidth="3" />
+    <path d="M4.6 8.2A8.3 8.3 0 0 1 17.9 6.5" stroke="#EA4335" strokeWidth="3" />
+    <path d="M4.6 8.2a8.3 8.3 0 0 0 0 8.1" stroke="#FBBC05" strokeWidth="3" />
+    <path d="M4.6 16.3a8.3 8.3 0 0 0 13.3 1.4" stroke="#34A853" strokeWidth="3" />
+    <path d="M17.9 17.7a8.3 8.3 0 0 0 2.3-5.5" stroke="#4285F4" strokeWidth="3" />
+  </Icon>
+);
+
 export const IdIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2.5" />

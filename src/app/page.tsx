@@ -18,19 +18,18 @@ function PortalContent() {
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [windowExpanded, setWindowExpanded] = useState(false);
   const portal = useCitizen();
-  const { access, hasAny } = usePanelAccess(portal.status === "authenticated");
+  const { access } = usePanelAccess(portal.status === "authenticated");
   const suspended = portal.sanciones.some((sanction) => sanction.status === "ACTIVA");
   const tabs = TABS.filter((item) => {
-    if (item.id === "paneles") return hasAny;
     if (item.id === "economia") return !suspended;
     return true;
   });
 
   useEffect(() => {
-    if ((tab === "economia" && suspended) || (tab === "paneles" && !hasAny)) {
+    if (tab === "economia" && suspended) {
       setTab("cedula");
     }
-  }, [tab, suspended, hasAny]);
+  }, [tab, suspended]);
 
   const changeTab = (next: Tab) => {
     setTab(next);
@@ -109,7 +108,7 @@ function PortalContent() {
             onTab={changeTab}
           />
         )}
-        {tab === "paneles" && <PanelsSection access={access} />}
+        {tab === "google" && <PanelsSection access={access} />}
       </div>
 
         </WindowsAppWindow>

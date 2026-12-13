@@ -5,7 +5,7 @@ import type { Session } from "next-auth";
 import { useEffect, useState } from "react";
 import type { ComponentType, SVGProps } from "react";
 import type { Citizen, Tab } from "@/lib/types";
-import { ButterflyLogo, DiscordIcon, HomeIcon, IdIcon, ShieldIcon, WalletIcon } from "./icons";
+import { ButterflyLogo, DiscordIcon, GoogleIcon, HomeIcon, IdIcon, WalletIcon } from "./icons";
 import { WhatsAppMark } from "./WindowsDesktop";
 
 export const TABS: {
@@ -16,7 +16,7 @@ export const TABS: {
   { id: "inicio", label: "Inicio", Icon: HomeIcon },
   { id: "cedula", label: "Ciudadanía", Icon: IdIcon },
   { id: "economia", label: "Economía", Icon: WalletIcon },
-  { id: "paneles", label: "Paneles", Icon: ShieldIcon },
+  { id: "google", label: "Google", Icon: GoogleIcon },
 ];
 
 type HeaderProps = {
@@ -123,16 +123,6 @@ export function MobileNav({
             <Icon />
           </button>
         ))}
-        <a
-          href="https://www.google.com"
-          target="_blank"
-          rel="noreferrer"
-          title="Google"
-          aria-label="Abrir Google en otra pestaña"
-          className="windows-taskbar-app google-taskbar-app"
-        >
-          G
-        </a>
         <a
           href="https://web.whatsapp.com"
           target="_blank"

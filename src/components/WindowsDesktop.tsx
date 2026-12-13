@@ -37,7 +37,7 @@ function GoogleMark() {
 }
 
 function ShortcutIcon({ app }: { app: AppLink }) {
-  if (app.href === "https://www.google.com") return <GoogleMark />;
+  if (app.id === "google") return <GoogleMark />;
   if (app.href === "https://web.whatsapp.com") {
     return <span className="windows-whatsapp-mark"><WhatsAppMark /></span>;
   }
@@ -62,12 +62,6 @@ export function DesktopShortcuts({
 }) {
   const shortcuts: AppLink[] = [
     ...tabs,
-    {
-      id: "google",
-      label: "Google",
-      description: "Buscar en la web",
-      href: "https://www.google.com",
-    },
     {
       id: "whatsapp",
       label: "WhatsApp",
@@ -145,12 +139,6 @@ export function WindowsStartMenu({
   const [query, setQuery] = useState("");
   const apps: AppLink[] = [
     ...tabs,
-    {
-      id: "google",
-      label: "Google",
-      description: "Buscador web",
-      href: "https://www.google.com",
-    },
     {
       id: "whatsapp",
       label: "WhatsApp",
