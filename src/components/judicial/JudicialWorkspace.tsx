@@ -55,7 +55,15 @@ function firstAvailable(groups: typeof GROUPS, access: PanelAccess): SectionId {
   return groups.flatMap((group) => group.items).find((item) => access[item.permission])?.id ?? "cases";
 }
 
-export default function JudicialWorkspace({ access }: { access: PanelAccess }) {
+export default function JudicialWorkspace({
+  access,
+  embedded = false,
+  onBack,
+}: {
+  access: PanelAccess;
+  embedded?: boolean;
+  onBack?: () => void;
+}) {
   const [active, setActive] = useState<SectionId>(() => firstAvailable(GROUPS, access));
   const [message, setMessage] = useState<Message | null>(null);
   const notify = useCallback((type: Message["type"], text: string) => {
@@ -71,7 +79,7 @@ export default function JudicialWorkspace({ access }: { access: PanelAccess }) {
   const currentId = current?.id ?? firstAvailable(GROUPS, access);
 
   return (
-    <main className="judicial-page min-h-screen bg-slate-50 text-slate-900">
+    <main className={`judicial-page ${embedded ? "min-h-full bg-transparent" : "min-h-screen bg-slate-50"} text-slate-900`}>
       <div className="mx-auto max-w-[1600px] lg:flex">
         <aside className="border-b border-slate-200 bg-white px-4 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-5 lg:py-7">
           <div className="mb-6 flex items-start justify-between gap-3 lg:block">
@@ -80,9 +88,19 @@ export default function JudicialWorkspace({ access }: { access: PanelAccess }) {
               <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-950">Rama Judicial</h1>
               <p className="mt-1 text-xs text-slate-500">Fiscalía General · Judicatura</p>
             </div>
-            <Link href="/" className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 lg:mt-5">
-              Portal
-            </Link>
+            {embedded ? (
+              <button
+                type="button"
+                onClick={onBack}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 lg:mt-5"
+              >
+                Google
+              </button>
+            ) : (
+              <Link href="/" className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 lg:mt-5">
+                Portal
+              </Link>
+            )}
           </div>
           <nav aria-label="Subsecciones judiciales" className="space-y-6">
             {permittedGroups.map((group) => (

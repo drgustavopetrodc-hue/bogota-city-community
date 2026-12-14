@@ -40,9 +40,15 @@ function InstitutionPanel({
 export default function InstitutionWorkspace({
   panel,
   access,
+  embedded = false,
+  onBack,
+  onNavigate,
 }: {
   panel: LegacyInstitution;
   access: PanelAccess;
+  embedded?: boolean;
+  onBack?: () => void;
+  onNavigate?: (panel: "ponal" | "movilidad" | "judicial" | "admin") => void;
 }) {
   const [message, setMessage] = useState<Message | null>(null);
   const notify = useCallback((type: Message["type"], text: string) => {
@@ -52,9 +58,13 @@ export default function InstitutionWorkspace({
 
   if (panel === "admin") {
     return (
-      <main className="mx-auto min-h-screen max-w-6xl space-y-6 px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+      <main className={`mx-auto ${embedded ? "" : "min-h-screen"} max-w-6xl space-y-6 px-4 pb-16 pt-6 sm:px-6 lg:px-8`}>
         <div className="space-y-6">
-          <Link href="/" className="btn-ghost inline-flex">Volver al portal</Link>
+          {embedded ? (
+            <button type="button" onClick={onBack} className="btn-ghost inline-flex">Volver a Google</button>
+          ) : (
+            <Link href="/" className="btn-ghost inline-flex">Volver al portal</Link>
+          )}
           <SectionHeading eyebrow="Institución" title="Administración" description="Gestión de ciudadanos, saldos, sanciones y actividad." />
           <AdminPanel notify={notify} />
           <Toast message={message} />
@@ -70,20 +80,45 @@ export default function InstitutionWorkspace({
   );
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl space-y-6 px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+    <main className={`mx-auto ${embedded ? "" : "min-h-screen"} max-w-6xl space-y-6 px-4 pb-16 pt-6 sm:px-6 lg:px-8`}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="btn-ghost inline-flex">Volver al portal</Link>
+          {embedded ? (
+            <button type="button" onClick={onBack} className="btn-ghost inline-flex">Volver a Google</button>
+          ) : (
+            <Link href="/" className="btn-ghost inline-flex">Volver al portal</Link>
+          )}
           <nav aria-label="Páginas institucionales" className="flex flex-wrap gap-2">
-            {otherInstitutions.map((institution) => (
-              <Link key={institution.id} href={institution.href} className="btn-ghost !px-3 !py-2 text-xs">
-                {institution.title}
-              </Link>
-            ))}
+            {otherInstitutions.map((institution) =>
+              embedded ? (
+                <button
+                  key={institution.id}
+                  type="button"
+                  onClick={() => onNavigate?.(institution.id)}
+                  className="btn-ghost !px-3 !py-2 text-xs"
+                >
+                  {institution.title}
+                </button>
+              ) : (
+                <Link key={institution.id} href={institution.href} className="btn-ghost !px-3 !py-2 text-xs">
+                  {institution.title}
+                </Link>
+              ),
+            )}
             {access.admin && (
-              <Link href="/instituciones/administracion" className="btn-ghost !px-3 !py-2 text-xs">
-                Administración
-              </Link>
+              embedded ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.("admin")}
+                  className="btn-ghost !px-3 !py-2 text-xs"
+                >
+                  Administración
+                </button>
+              ) : (
+                <Link href="/instituciones/administracion" className="btn-ghost !px-3 !py-2 text-xs">
+                  Administración
+                </Link>
+              )
             )}
           </nav>
         </div>

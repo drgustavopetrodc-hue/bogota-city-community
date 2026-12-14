@@ -1,12 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { signIn } from "next-auth/react";
 import type { Session } from "next-auth";
 import { useMemo, useState } from "react";
 import type { PanelAccess, PanelId, Tab } from "@/lib/types";
 import { GoogleIcon } from "../icons";
 import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
+import JudicialWorkspace from "@/components/judicial/JudicialWorkspace";
+import InstitutionWorkspace from "@/components/InstitutionWorkspace";
+
+type InstitutionPage = "ponal" | "movilidad" | "judicial" | "admin";
 
 type SearchResult = {
   id: string;
@@ -14,7 +17,7 @@ type SearchResult = {
   address: string;
   description: string;
   tab?: Tab;
-  href?: string;
+  institution?: InstitutionPage;
   panel?: PanelId;
   service?: "denuncia";
 };
@@ -49,7 +52,7 @@ const PRIVATE_RESULTS: SearchResult[] = [
     title: "Policía Nacional · panel privado",
     address: "policianacional.gov.co/panel",
     description: "Herramientas de consulta y administración policial.",
-    href: "/instituciones/ponal",
+    institution: "ponal",
     panel: "ponal",
   },
   {
@@ -57,7 +60,7 @@ const PRIVATE_RESULTS: SearchResult[] = [
     title: "Fiscalía General · gestión institucional",
     address: "www.fiscalia.gov.co/gestion",
     description: "Gestión de denuncias e investigaciones institucionales.",
-    href: "/instituciones/rama-judicial",
+    institution: "judicial",
     panel: "fiscalia",
   },
   {
@@ -65,7 +68,7 @@ const PRIVATE_RESULTS: SearchResult[] = [
     title: "Secretaría de Movilidad · panel privado",
     address: "www.movilidadbogota.gov.co/panel",
     description: "Administración de licencias, vehículos y comparendos.",
-    href: "/instituciones/movilidad",
+    institution: "movilidad",
     panel: "movilidad",
   },
   {
@@ -73,7 +76,7 @@ const PRIVATE_RESULTS: SearchResult[] = [
     title: "Bogota City · administración",
     address: "portal interno · Bogota City",
     description: "Gestión administrativa de ciudadanos y actividad del portal.",
-    href: "/instituciones/administracion",
+    institution: "admin",
     panel: "admin",
   },
 ];
@@ -102,6 +105,7 @@ export default function PanelsSection({
 }) {
   const [query, setQuery] = useState("");
   const [showComplaint, setShowComplaint] = useState(false);
+  const [institutionPage, setInstitutionPage] = useState<InstitutionPage | null>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase("es-CO");
   const results = useMemo(() => {
     const privateResults = PRIVATE_RESULTS.filter(
@@ -113,6 +117,40 @@ export default function PanelsSection({
         .includes(normalizedQuery),
     );
   }, [access, normalizedQuery]);
+
+  if (institutionPage) {
+    const result = PRIVATE_RESULTS.find((item) => item.institution === institutionPage);
+    if (!access || !result?.panel || !access[result.panel]) {
+      return (
+        <div className="rounded-2xl bg-white p-6 text-slate-800 shadow-xl">
+          <button
+            type="button"
+            onClick={() => setInstitutionPage(null)}
+            className="mb-5 text-sm font-medium text-blue-700 hover:underline"
+          >
+            ← Volver a Google
+          </button>
+          <p className="text-sm text-slate-600">No se pudo confirmar tu acceso a este panel institucional.</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="min-h-full text-slate-100">
+        {institutionPage === "judicial" ? (
+          <JudicialWorkspace access={access} embedded onBack={() => setInstitutionPage(null)} />
+        ) : (
+          <InstitutionWorkspace
+            panel={institutionPage}
+            access={access}
+            embedded
+            onBack={() => setInstitutionPage(null)}
+            onNavigate={setInstitutionPage}
+          />
+        )}
+      </div>
+    );
+  }
 
   if (showComplaint) {
     return (
@@ -199,20 +237,17 @@ export default function PanelsSection({
                 );
                 return (
                   <li key={result.id}>
-                    {result.href ? (
-                      <Link href={result.href} className="group block max-w-2xl">{contents}</Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (result.service === "denuncia") setShowComplaint(true);
-                          else if (result.tab) onTab(result.tab);
-                        }}
-                        className="group block max-w-2xl text-left"
-                      >
-                        {contents}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (result.institution) setInstitutionPage(result.institution);
+                        else if (result.service === "denuncia") setShowComplaint(true);
+                        else if (result.tab) onTab(result.tab);
+                      }}
+                      className="group block max-w-2xl text-left"
+                    >
+                      {contents}
+                    </button>
                   </li>
                 );
               })}
