@@ -64,3 +64,25 @@ export async function sendDiscordDm(
     };
   }
 }
+
+export async function sendDiscordDms(userIds: string[], content: string): Promise<void> {
+  const uniqueIds = Array.from(new Set(userIds));
+  if (!uniqueIds.length) return;
+
+  const token = process.env.TOKEN || process.env.DISCORD_BOT_TOKEN;
+  if (!token) {
+    console.error("No se pudieron enviar notificaciones por Discord: configura TOKEN o DISCORD_BOT_TOKEN.");
+    return;
+  }
+
+  let failedCount = 0;
+  for (let index = 0; index < uniqueIds.length; index += 5) {
+    const results = await Promise.all(
+      uniqueIds.slice(index, index + 5).map((userId) => sendDiscordDm(token, userId, content)),
+    );
+    failedCount += results.filter((result) => !result.sent).length;
+  }
+  if (failedCount) {
+    console.error(`Discord no pudo entregar ${failedCount} notificación(es) por mensaje directo.`);
+  }
+}

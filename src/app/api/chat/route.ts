@@ -68,6 +68,10 @@ export async function GET() {
         name: group.name,
         phoneNumber: null,
         members: group.members.map((member) => `${member.citizen.nombres} ${member.citizen.apellidos}`),
+        memberDetails: group.members.map((member) => ({
+          id: member.citizen.id,
+          name: `${member.citizen.nombres} ${member.citizen.apellidos}`,
+        })),
         lastMessage: message
           ? { body: message.body, createdAt: message.createdAt, senderId: message.senderId }
           : null,

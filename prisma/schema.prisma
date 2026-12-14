@@ -46,6 +46,10 @@ model Citizen {
   callsInitiated VoiceCall[] @relation("VoiceCallCaller")
   callsReceived VoiceCall[] @relation("VoiceCallCallee")
   callSignals VoiceCallSignal[]
+  groupCallsInitiated GroupVoiceCall[] @relation("GroupVoiceCallCreator")
+  groupCallMemberships GroupVoiceCallParticipant[]
+  groupCallSignalsSent GroupVoiceCallSignal[] @relation("GroupVoiceCallSignalSender")
+  groupCallSignalsReceived GroupVoiceCallSignal[] @relation("GroupVoiceCallSignalRecipient")
 }
 
 model CitizenPhone {
@@ -91,6 +95,7 @@ model ChatGroup {
   creator   Citizen           @relation("ChatGroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
   members   ChatGroupMember[]
   messages  ChatGroupMessage[]
+  voiceCalls GroupVoiceCall[]
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
@@ -163,6 +168,52 @@ model VoiceCallSignal {
   createdAt DateTime @default(now())
 
   @@index([callId, createdAt])
+}
+
+model GroupVoiceCall {
+  id        String                     @id @default(cuid())
+  groupId   String
+  group     ChatGroup                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  creatorId String
+  creator   Citizen                   @relation("GroupVoiceCallCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  status    String                     @default("ACTIVE")
+  participants GroupVoiceCallParticipant[]
+  signals   GroupVoiceCallSignal[]
+  createdAt DateTime                   @default(now())
+  updatedAt DateTime                   @updatedAt
+  endedAt   DateTime?
+
+  @@index([groupId, status, createdAt])
+  @@index([status, updatedAt])
+}
+
+model GroupVoiceCallParticipant {
+  id        String        @id @default(cuid())
+  callId    String
+  call      GroupVoiceCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  citizenId String
+  citizen   Citizen       @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  status    String        @default("RINGING")
+  joinedAt  DateTime?
+  leftAt    DateTime?
+
+  @@unique([callId, citizenId])
+  @@index([citizenId, status])
+}
+
+model GroupVoiceCallSignal {
+  id          String        @id @default(cuid())
+  callId      String
+  call        GroupVoiceCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      Citizen       @relation("GroupVoiceCallSignalSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   Citizen       @relation("GroupVoiceCallSignalRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  type        String
+  payload     String
+  createdAt   DateTime      @default(now())
+
+  @@index([callId, recipientId, createdAt])
 }
 
 model Transaction {

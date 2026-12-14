@@ -57,8 +57,11 @@ Configuración; esa preferencia permanece en el dispositivo y navegador actuales
 ## WhatsApp, grupos y llamadas
 
 WhatsApp admite conversaciones privadas, grupos de texto y llamadas de voz
-individuales. Los chats, participantes, notificaciones y señalización de llamadas
-se almacenan en la base de datos de Prisma compartida con el bot. Para recibir
+individuales y grupales. Las llamadas grupales admiten hasta seis participantes
+por llamada; en grupos más grandes se eligen las personas a invitar. Los chats,
+participantes, notificaciones y señalización de llamadas se almacenan en la base
+de datos de Prisma compartida con el bot. Después de desplegar el cambio, ejecuta
+`npm run db:sync` para crear las tablas de llamadas grupales. Para recibir
 avisos con el navegador cerrado, configura HTTPS y genera claves VAPID:
 
 ```bash
@@ -69,7 +72,10 @@ Guarda las claves como `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en el entorno de
 hosting; configura `VAPID_SUBJECT` con un `mailto:` o URL de contacto real. Cada
 usuario debe permitir notificaciones en cada dispositivo. En iPhone, las
 notificaciones web requieren una versión compatible de iOS y agregar el sitio a
-la pantalla de inicio.
+la pantalla de inicio. Los avisos de mensajes y llamadas también se envían por
+mensaje directo de Discord; configura `TOKEN` o `DISCORD_BOT_TOKEN` y cada usuario
+debe permitir mensajes directos del servidor. Si Discord no puede entregar un
+mensaje directo, la llamada o el mensaje de WhatsApp no se cancelan.
 
 Las llamadas usan WebRTC y un servidor STUN público. Algunas redes corporativas
 o móviles bloquean las conexiones directas y necesitan un servidor TURN; sin

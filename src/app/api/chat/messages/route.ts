@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getActiveChatCitizen } from "@/lib/chat-context";
 import { sendPushNotifications } from "@/lib/web-push";
+import { sendDiscordDms } from "@/lib/discord-dm";
 
 export const dynamic = "force-dynamic";
 
@@ -141,11 +142,23 @@ export async function POST(request: Request) {
       conversationName = "un chat";
     }
 
-    await sendPushNotifications(recipients, {
-      title: `Nuevo mensaje en ${conversationName}`,
-      body: "Abre WhatsApp para leer tu mensaje.",
-      url: "/",
+    const recipientAccounts = await prisma.citizen.findMany({
+      where: { id: { in: recipients } },
+      select: { discordId: true },
     });
+    const senderName = `${citizen.nombres} ${citizen.apellidos}`;
+    const groupDescription = kind === "group" ? ` en el grupo "${conversationName}"` : " por WhatsApp";
+    await Promise.all([
+      sendPushNotifications(recipients, {
+        title: `Nuevo mensaje en ${conversationName}`,
+        body: "Abre WhatsApp para leer tu mensaje.",
+        url: "/",
+      }),
+      sendDiscordDms(
+        recipientAccounts.map((account) => account.discordId),
+        `📩 ${senderName} te envió un mensaje${groupDescription}.\nAbre WhatsApp en ${process.env.NEXTAUTH_URL ?? "/"}`,
+      ),
+    ]);
     return NextResponse.json({ message }, { status: 201 });
   } catch (error) {
     console.error("No se pudo enviar el mensaje:", error);

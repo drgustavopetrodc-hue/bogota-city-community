@@ -6,6 +6,7 @@ import type { Session } from "next-auth";
 import type { ChatMessage, ChatSummary, Citizen, Tab } from "@/lib/types";
 import { WhatsAppIcon } from "../icons";
 import VoiceCallPanel from "./VoiceCallPanel";
+import GroupVoiceCallPanel from "./GroupVoiceCallPanel";
 
 type Props = {
   session: Session | null;
@@ -358,6 +359,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
       </div>
 
       <VoiceCallPanel conversation={selected ?? null} citizenId={myCitizenId} />
+      <GroupVoiceCallPanel conversation={selected ?? null} citizenId={myCitizenId} />
 
       <div className="whatsapp-chat-layout grid overflow-hidden rounded-2xl border border-white/10 bg-[#0b141a] lg:grid-cols-[minmax(230px,0.38fr)_minmax(0,1fr)]">
         <aside className="whatsapp-contacts-pane flex min-h-0 flex-col border-b border-white/10 lg:border-b-0 lg:border-r">

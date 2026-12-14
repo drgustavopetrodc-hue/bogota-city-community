@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { getActiveChatCitizen } from "@/lib/chat-context";
 import { prisma } from "@/lib/prisma";
 import { sendPushNotifications } from "@/lib/web-push";
+import { sendDiscordDms } from "@/lib/discord-dm";
 
 export const dynamic = "force-dynamic";
 
@@ -78,20 +79,30 @@ export async function POST(request: Request) {
         id: body.conversationId,
         OR: [{ leftCitizenId: citizen.id }, { rightCitizenId: citizen.id }],
       },
-      select: { id: true, leftCitizenId: true, rightCitizenId: true },
+      select: {
+        id: true,
+        leftCitizenId: true,
+        rightCitizenId: true,
+        leftCitizen: { select: { discordId: true } },
+        rightCitizen: { select: { discordId: true } },
+      },
     });
     if (!conversation) return NextResponse.json({ error: "No tienes acceso a este chat." }, { status: 403 });
 
     const peerId = conversation.leftCitizenId === citizen.id
       ? conversation.rightCitizenId
       : conversation.leftCitizenId;
+    const peerDiscordId = conversation.leftCitizenId === citizen.id
+      ? conversation.rightCitizen.discordId
+      : conversation.leftCitizen.discordId;
     const now = new Date();
+    const staleBefore = new Date(now.getTime() - 60_000);
     const participants = [citizen.id, peerId];
     await Promise.all([
       prisma.voiceCall.updateMany({
         where: {
           status: "RINGING",
-          createdAt: { lt: new Date(now.getTime() - 60_000) },
+          createdAt: { lt: staleBefore },
           OR: [
             { callerId: { in: participants } },
             { calleeId: { in: participants } },
@@ -102,7 +113,7 @@ export async function POST(request: Request) {
       prisma.voiceCall.updateMany({
         where: {
           status: "ACTIVE",
-          updatedAt: { lt: new Date(now.getTime() - 60_000) },
+          updatedAt: { lt: staleBefore },
           OR: [
             { callerId: { in: participants } },
             { calleeId: { in: participants } },
@@ -110,19 +121,37 @@ export async function POST(request: Request) {
         },
         data: { status: "ENDED", endedAt: now },
       }),
+      prisma.groupVoiceCall.updateMany({
+        where: { status: "ACTIVE", updatedAt: { lt: staleBefore } },
+        data: { status: "ENDED", endedAt: now },
+      }),
     ]);
     const call = await prisma.$transaction(async (tx) => {
-      const busyCall = await tx.voiceCall.findFirst({
-        where: {
-          status: { in: ["RINGING", "ACTIVE"] },
-          OR: [
-            { callerId: { in: participants } },
-            { calleeId: { in: participants } },
-          ],
-        },
-        select: { id: true },
-      });
-      if (busyCall) return null;
+      const [busyCall, busyGroupCall] = await Promise.all([
+        tx.voiceCall.findFirst({
+          where: {
+            status: { in: ["RINGING", "ACTIVE"] },
+            OR: [
+              { callerId: { in: participants } },
+              { calleeId: { in: participants } },
+            ],
+          },
+          select: { id: true },
+        }),
+        tx.groupVoiceCall.findFirst({
+          where: {
+            status: "ACTIVE",
+            participants: {
+              some: {
+                citizenId: { in: participants },
+                status: { in: ["RINGING", "JOINED"] },
+              },
+            },
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (busyCall || busyGroupCall) return null;
       return tx.voiceCall.create({
         data: {
           conversationId: conversation.id,
@@ -132,10 +161,16 @@ export async function POST(request: Request) {
       });
     });
     if (!call) return NextResponse.json({ error: "Tú o la otra persona ya están en una llamada." }, { status: 409 });
-    await sendPushNotifications(
-      [peerId],
-      { title: "Llamada entrante", body: `${citizen.nombres} te está llamando.`, url: "/" },
-    );
+    await Promise.all([
+      sendPushNotifications(
+        [peerId],
+        { title: "Llamada entrante", body: `${citizen.nombres} te está llamando.`, url: "/" },
+      ),
+      sendDiscordDms(
+        [peerDiscordId],
+        `📞 Llamada entrante de ${citizen.nombres} ${citizen.apellidos} por WhatsApp.\nAbre ${process.env.NEXTAUTH_URL ?? "/"}`,
+      ),
+    ]);
     return NextResponse.json({ call: { id: call.id, status: call.status } }, { status: 201 });
   } catch (error) {
     console.error("No se pudo iniciar la llamada:", error);

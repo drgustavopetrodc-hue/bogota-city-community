@@ -66,6 +66,7 @@ export type ChatSummary = {
   phoneNumber: string | null;
   name: string;
   members?: string[];
+  memberDetails?: { id: string; name: string }[];
   lastMessage: { body: string; createdAt: string; senderId: string } | null;
   updatedAt: string;
 };
