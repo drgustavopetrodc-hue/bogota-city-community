@@ -15,7 +15,6 @@ import {
   IdIcon,
   ShieldIcon,
   SettingsIcon,
-  StoreIcon,
   WalletIcon,
   WhatsAppIcon,
 } from "./icons";
@@ -32,11 +31,8 @@ export const TABS: {
   { id: "cedula", label: "Registraduría", Icon: IdIcon },
   { id: "ponal", label: "PONAL", Icon: ShieldIcon },
   { id: "movilidad", label: "Movilidad", Icon: CarIcon },
-  { id: "soat", label: "SOAT", Icon: ShieldIcon },
-  { id: "tienda", label: "Tienda", Icon: StoreIcon },
   { id: "concesionario", label: "Concesionario", Icon: CarIcon },
   { id: "inventario", label: "Mi inventario", Icon: ClipboardIcon },
-  { id: "tramites", label: "Trámites", Icon: ClipboardIcon },
   { id: "configuracion", label: "Configuración", Icon: SettingsIcon },
 ];
 

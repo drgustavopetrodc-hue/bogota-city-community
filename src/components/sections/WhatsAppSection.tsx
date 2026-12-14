@@ -50,6 +50,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
   const [pushError, setPushError] = useState("");
   const [showComposeTools, setShowComposeTools] = useState(false);
   const messagesListRef = useRef<HTMLOListElement>(null);
+  const messageInputRef = useRef<HTMLInputElement>(null);
   const shouldScrollToBottom = useRef(true);
 
   const loadConversations = useCallback(async () => {
@@ -109,6 +110,14 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
     setShowComposeTools(false);
     setMessages([]);
     setDraft("");
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const frame = window.requestAnimationFrame(() => {
+      messageInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [selectedId]);
 
   useEffect(() => {
@@ -461,6 +470,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
               </ol>
               <form onSubmit={(event) => void sendMessage(event)} className="flex gap-2 border-t border-white/10 bg-[#202c33] p-3">
                 <input
+                  ref={messageInputRef}
                   required
                   maxLength={2000}
                   value={draft}

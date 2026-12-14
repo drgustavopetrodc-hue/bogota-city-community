@@ -95,12 +95,12 @@ velocidad: `speed`, tamaño: `scale`). Los colores del sitio están en `tailwind
 
 ## Acceso al portal y páginas institucionales
 
-El portal completo, sus aplicaciones, paneles y API están restringidos al rol de
-**Junta Directiva**. El ID de ese rol debe estar configurado en
-`DISCORD_ROLE_ADMIN`; otros roles del servidor no habilitan acceso al portal. La
-validación se hace en servidor para cada página y API. El bot debe estar dentro
-del servidor y tener permiso para consultar sus miembros. Agrega estas variables
-(se admiten varios IDs separados por coma):
+La página principal y las aplicaciones ciudadanas son públicas. Las operaciones
+de usuario requieren iniciar sesión con Discord; los paneles institucionales
+requieren, además, el rol correspondiente. Los resultados privados de Google y
+las páginas institucionales comprueban esos permisos en el servidor. El bot debe
+estar dentro del servidor y tener permiso para consultar sus miembros. Agrega
+estas variables (se admiten varios IDs separados por coma):
 
 ```env
 DISCORD_BOT_TOKEN="token-del-bot"
@@ -124,16 +124,16 @@ npm run db:sync
 ```
 
 La página de Rama Judicial separa Fiscalía General y Judicatura. Los controles
-de rol institucional siguen aplicándose dentro de esos paneles, además del
-requisito global de Junta Directiva. La gestión de personal es un registro
-interno. La aprobación de una postulación asigna automáticamente el rol
+de rol institucional siguen aplicándose dentro de esos paneles. La gestión de
+personal es un registro interno. La aprobación de una postulación asigna automáticamente el rol
 configurado en `DISCORD_ROLE_FISCALIA` o `DISCORD_ROLE_JUDICATURA`; configura un
 único ID por variable y asegúrate de que el rol del bot esté por encima de esos
 roles en Discord.
 
-Las denuncias ciudadanas están en **Google → Fiscalía** o en **Trámites**. Los formularios de
-postulación no aparecen en la navegación del portal. Al abrir o cerrar una
-convocatoria se publica un mensaje Components V2 en el canal configurado, con
+Las denuncias ciudadanas están en **Google → Fiscalía**. La aplicación
+**Movilidad** reúne las solicitudes de licencia, SOAT y tecnomecánica. Los
+formularios de postulación no aparecen en la navegación del portal. Al abrir o
+cerrar una convocatoria se publica un mensaje Components V2 en el canal configurado, con
 el logo institucional y un botón al formulario. Los formularios son
 `/postulaciones/fiscalia` y `/postulaciones/judicatura`. Por ahora, al enviar
 una postulación, esta solo queda guardada para revisión en el panel de altos
@@ -152,8 +152,8 @@ postulantes: los altos mandos deciden desde ese panel.
 Las páginas independientes son `/instituciones/ponal`,
 `/instituciones/movilidad`, `/instituciones/rama-judicial` y
 `/instituciones/administracion`. Se accede desde **Google** en el portal. Cada
-ruta valida la sesión de Discord y el rol Junta Directiva; las API también
-vuelven a comprobar los permisos en cada operación.
+ruta institucional valida la sesión de Discord y el rol requerido; las API
+también vuelven a comprobar los permisos en cada operación.
 
 ## Bot y portal en Bot-Hosting.net
 

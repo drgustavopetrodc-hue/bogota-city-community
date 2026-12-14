@@ -6,11 +6,8 @@ export type Tab =
   | "cedula"
   | "ponal"
   | "movilidad"
-  | "soat"
-  | "tienda"
   | "concesionario"
   | "inventario"
-  | "tramites"
   | "configuracion";
 
 export type Message = { type: "success" | "error"; text: string };

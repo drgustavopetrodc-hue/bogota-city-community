@@ -13,8 +13,6 @@ import PonalSection from "@/components/sections/PonalSection";
 import MobilitySection from "@/components/sections/MobilitySection";
 import CitizenInventorySection from "@/components/sections/CitizenInventorySection";
 import CitizenVehiclesSection from "@/components/sections/CitizenVehiclesSection";
-import VehiclePermitSection from "@/components/sections/VehiclePermitSection";
-import TramitesSection from "@/components/sections/TramitesSection";
 import DesktopSettingsSection, {
   DEFAULT_DESKTOP_WALLPAPER,
 } from "@/components/sections/DesktopSettingsSection";
@@ -198,24 +196,10 @@ function PortalContent() {
                 <MobilitySection
                   citizen={portal.citizen}
                   suspended={suspended}
+                  loading={portal.loading}
                   notify={portal.notify}
                   access={access}
-                />
-              )}
-              {tab === "soat" && (
-                <VehiclePermitSection
-                  citizen={portal.citizen}
-                  loading={portal.loading}
-                  type="SOAT"
-                  purchasePermit={portal.purchaseVehiclePermit}
-                />
-              )}
-              {tab === "tienda" && (
-                <VehiclePermitSection
-                  citizen={portal.citizen}
-                  loading={portal.loading}
-                  type="TECNOMECANICA"
-                  purchasePermit={portal.purchaseVehiclePermit}
+                  purchaseVehiclePermit={portal.purchaseVehiclePermit}
                 />
               )}
               {tab === "concesionario" && (
@@ -227,7 +211,6 @@ function PortalContent() {
                 />
               )}
               {tab === "inventario" && <CitizenInventorySection citizen={portal.citizen} />}
-              {tab === "tramites" && <TramitesSection onTab={changeTab} />}
               {tab === "configuracion" && (
                 <DesktopSettingsSection
                   wallpaper={wallpaper}
