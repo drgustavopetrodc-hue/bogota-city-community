@@ -27,7 +27,7 @@ En el panel de tickets se elige una categoría en el menú desplegable:
 Solo se puede tener un ticket abierto a la vez. Al abrirlo, el asistente hace unas preguntas rápidas para que el staff tenga la información lista. Con el botón **Hablar con staff** se pide atención de una persona; el staff puede **reclamar** el ticket y cerrarlo con el botón **Cerrar**. Al cerrarse se guarda una transcripción para el staff.
 
 # Comandos para los miembros
-- `/cedula crear`: crea tu cédula de ciudadanía colombiana de RP (con NUIP, expedida en Bogotá) con la foto de tu avatar de Roblox. `/cedula ver` la muestra y `/cedula foto` actualiza la foto.
+- Registra tu cédula en **Registraduría**, dentro de la página web. `/cedula ver` la muestra y `/cedula foto` actualiza la foto.
 - `/economia balance`, `/economia trabajar` (cobra el sueldo de tu trabajo según tu rol; la espera entre turnos la configura el staff, por defecto 1 hora), `/economia diario`, `/economia depositar`, `/economia retirar`, `/economia transferir`, `/economia top`: sistema de dinero del rol.
 - `/tienda ver` muestra los objetos a la venta (algunos tienen stock limitado: cuando se agotan ya no se pueden comprar hasta que un administrador reponga) y `/tienda comprar` los compra con tu efectivo (si no te alcanza, retira del banco con `/economia retirar`). `/inventario ver` muestra tus objetos; `/inventario dar` se los entrega a otra persona, `/inventario usar` usa uno (los comestibles y similares) y `/inventario tirar` lo tira. Puedes llevar hasta 40 tipos de objetos distintos. Los objetos exclusivos (como licencias) solo los entrega el staff.
 - `/multa lista` muestra tus multas y `/multa pagar` te deja pagarlas con efectivo y/o banco.
@@ -40,7 +40,7 @@ Solo se puede tener un ticket abierto a la vez. Al abrirlo, el asistente hace un
 
 # Personajes (Personaje 1 y Personaje 2)
 Cada persona tiene un **Personaje 1** (el normal) y puede tener un **Personaje 2**. Cada personaje tiene su propia cédula, su propio dinero (efectivo, banco y dinero sucio), su propio inventario y sus propias multas: no se mezclan.
-- Para crear el Personaje 2 hace falta un **código de un solo uso** que genera un administrador (vence a los 7 días; a veces se reserva para una persona). Se pide a un administrador (por ejemplo abriendo un ticket) y se usa así: `/cedula crear personaje:Personaje 2 codigo:PJ2-XXXX-XXXX`. Antes hay que tener la cédula del Personaje 1.
+- Para crear el Personaje 2 hace falta un **código de un solo uso** que genera un administrador (vence a los 7 días; a veces se reserva para una persona). Se pide a un administrador (por ejemplo abriendo un ticket) y se canjea al registrar el Personaje 2 en **Registraduría**, dentro de la página web. Antes hay que tener la cédula del Personaje 1.
 - `/personaje ver` muestra los dos personajes (con su dinero) y cuál está activo; `/personaje cambiar` cambia de personaje. Todos los comandos (economía, casino, tienda, inventario, multas) usan el personaje que tengas activo.
 - `/inventario ver personaje:Personaje 2` y `/economia balance personaje:Personaje 2` permiten mirar el otro personaje sin cambiar.
 - Si otra persona te transfiere dinero o te da un objeto, le llega a tu personaje activo en ese momento.

@@ -8,7 +8,7 @@ const data = new SlashCommandBuilder().setName('pj2').setDescription('🎭 (Admi
   .addSubcommand((s) => s.setName('lista').setDescription('Códigos activos que aún no se han usado'))
   .addSubcommand((s) => s.setName('revocar').setDescription('Cancela un código sin usar').addStringOption((o) => o.setName('codigo').setDescription('El código').setRequired(true)));
 
-const tarjetaCodigo = (c, para) => tarjeta(C.gold, '🎭', 'Código para Personaje 2', `### \`${c.codigo}\`\n${kv([['Uso', 'Una sola vez'], ['Vence', `<t:${Math.floor(c.expira / 1000)}:R>`], ['Reservado para', para ? `${para}` : 'cualquiera']])}\n\n-# El usuario lo canjea con \`/cedula crear personaje:Personaje 2 codigo:${c.codigo}\``);
+const tarjetaCodigo = (c, para) => tarjeta(C.gold, '🎭', 'Código para Personaje 2', `### \`${c.codigo}\`\n${kv([['Uso', 'Una sola vez'], ['Vence', `<t:${Math.floor(c.expira / 1000)}:R>`], ['Reservado para', para ? `${para}` : 'cualquiera']])}\n\n-# El usuario lo canjea al registrar su Personaje 2 en Registraduría, dentro de la página web.`);
 const aviso = (guild, quien, c, para) => log(guild, 'logs', emb(C.info, '🎭  Código PJ2 generado', kv([['Admin', `${quien}`], ['Código', `\`${c.codigo.slice(0, 8)}••••\``], ['Reservado para', para ? `${para}` : 'cualquiera']])), { allowedMentions: { parse: [] } });
 
 async function execute(i) {

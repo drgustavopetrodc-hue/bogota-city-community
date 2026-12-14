@@ -12,8 +12,8 @@ const data = new SlashCommandBuilder().setName('personaje').setDescription('🎭
 function ficha(g, uid, slot, activo) {
   const k = pj.clave(uid, slot), c = pj.cedula(g, k);
   if (!c) {
-    return slot === 1 ? '🪪 Aún no creas su cédula.\n-# Usa `/cedula crear`.'
-      : '🔒 **Bloqueado.** Pídele un código a un administrador y usa:\n-# `/cedula crear personaje:Personaje 2 codigo:PJ2-XXXX-XXXX`';
+    return slot === 1 ? '🪪 Aún no tiene cédula.\n-# Regístrala desde Registraduría en la página web.'
+      : '🔒 **Bloqueado.** Pídele un código a un administrador y regístralo con el Personaje 2 desde Registraduría en la página web.';
   }
   const w = eco.get(g, k);
   return `${activo ? '🟢 **ACTIVO**\n' : ''}**${c.nombres} ${c.apellidos}**\n${kv([['NUIP', `\`${c.nuip}\``], ['💵 Efectivo', money(w.cash)], ['🏦 Banco', money(w.bank)]])}`;
@@ -30,7 +30,7 @@ async function execute(i) {
   }
 
   const slot = i.options.getInteger('personaje');
-  if (slot === 2 && !pj.tienePj2(g, uid)) return R.warn(i, 'Todavía no tienes el **Personaje 2**. Pídele un código a un administrador y crea su cédula con `/cedula crear personaje:Personaje 2`.');
+  if (slot === 2 && !pj.tienePj2(g, uid)) return R.warn(i, 'Todavía no tienes el **Personaje 2**. Pídele un código a un administrador y regístralo desde Registraduría en la página web.');
   if (slot === act) return R.info(i, `Ya estás jugando con el **Personaje ${slot}**.`);
   pj.fijar(g, uid, slot);
   const k = pj.clave(uid, slot), nombre = pj.nombre(g, k), w = eco.get(g, k);
