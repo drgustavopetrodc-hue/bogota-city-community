@@ -92,7 +92,7 @@ export async function POST(request: Request) {
         id: body.groupId,
         members: { some: { citizenId: citizen.id } },
       },
-      include: { members: { select: { citizenId: true } } },
+      include: { members: { select: { citizenId: true, muted: true } } },
     });
     if (!group) return NextResponse.json({ error: "No tienes acceso a este grupo." }, { status: 403 });
 
@@ -200,7 +200,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Uno o más participantes ya están en una llamada." }, { status: 409 });
     }
 
-    const invitedIds = participantIds.filter((participantId) => participantId !== citizen.id);
+    const invitedIds = participantIds.filter((participantId) =>
+      participantId !== citizen.id &&
+      !group.members.find((member) => member.citizenId === participantId)?.muted,
+    );
     const invitedAccounts = await prisma.citizen.findMany({
       where: { id: { in: invitedIds } },
       select: { discordId: true },

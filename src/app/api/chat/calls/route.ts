@@ -95,6 +95,10 @@ export async function POST(request: Request) {
     const peerDiscordId = conversation.leftCitizenId === citizen.id
       ? conversation.rightCitizen.discordId
       : conversation.leftCitizen.discordId;
+    const preference = await prisma.chatDirectPreference.findUnique({
+      where: { conversationId_citizenId: { conversationId: conversation.id, citizenId: peerId } },
+      select: { muted: true },
+    });
     const now = new Date();
     const staleBefore = new Date(now.getTime() - 60_000);
     const participants = [citizen.id, peerId];
@@ -161,7 +165,7 @@ export async function POST(request: Request) {
       });
     });
     if (!call) return NextResponse.json({ error: "Tú o la otra persona ya están en una llamada." }, { status: 409 });
-    await Promise.all([
+    if (!preference?.muted) await Promise.all([
       sendPushNotifications(
         [peerId],
         { title: "Llamada entrante", body: `${citizen.nombres} te está llamando.`, url: "/" },

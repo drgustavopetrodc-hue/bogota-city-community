@@ -60,8 +60,12 @@ WhatsApp admite conversaciones privadas, grupos de texto y llamadas de voz
 individuales y grupales. Las llamadas grupales admiten hasta seis participantes
 por llamada; en grupos más grandes se eligen las personas a invitar. Los chats,
 participantes, notificaciones y señalización de llamadas se almacenan en la base
-de datos de Prisma compartida con el bot. Después de desplegar el cambio, ejecuta
-`npm run db:sync` para crear las tablas de llamadas grupales. Para recibir
+de datos de Prisma compartida con el bot. En los grupos se puede cambiar la foto
+y descripción, agregar participantes después de crearlos y silenciar notificaciones.
+Cada persona puede personalizar su nombre, foto y descripción de WhatsApp, silenciar
+chats individuales y editar o eliminar sus propios mensajes con clic derecho.
+Después de desplegar el cambio, ejecuta `npm run db:sync` para actualizar el esquema
+de grupos, perfiles y preferencias. Para recibir
 avisos con el navegador cerrado, configura HTTPS y genera claves VAPID:
 
 ```bash

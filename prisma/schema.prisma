@@ -16,6 +16,9 @@ model Citizen {
   nuip            String        @unique
   nombres         String
   apellidos       String
+  whatsappName         String?
+  whatsappDescription String @default("")
+  whatsappPhoto        String?
   fechaNacimiento String
   lugarNacimiento String
   estatura        String
@@ -42,6 +45,7 @@ model Citizen {
   chatGroupsCreated ChatGroup[] @relation("ChatGroupCreator")
   chatGroupMemberships ChatGroupMember[]
   chatGroupMessages ChatGroupMessage[] @relation("ChatGroupSender")
+  directChatPreferences ChatDirectPreference[]
   pushSubscriptions PushSubscription[]
   callsInitiated VoiceCall[] @relation("VoiceCallCaller")
   callsReceived VoiceCall[] @relation("VoiceCallCallee")
@@ -68,6 +72,7 @@ model ChatConversation {
   rightCitizen  Citizen      @relation("ChatRight", fields: [rightCitizenId], references: [id], onDelete: Cascade)
   messages      ChatMessage[]
   calls         VoiceCall[]
+  preferences   ChatDirectPreference[]
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -88,9 +93,22 @@ model ChatMessage {
   @@index([conversationId, createdAt])
 }
 
+model ChatDirectPreference {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  citizenId      String
+  citizen        Citizen          @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  muted          Boolean          @default(false)
+
+  @@unique([conversationId, citizenId])
+}
+
 model ChatGroup {
   id        String            @id @default(cuid())
   name      String
+  description String            @default("")
+  photo       String?
   creatorId String
   creator   Citizen           @relation("ChatGroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
   members   ChatGroupMember[]
@@ -109,6 +127,7 @@ model ChatGroupMember {
   citizenId String
   citizen   Citizen    @relation(fields: [citizenId], references: [id], onDelete: Cascade)
   joinedAt  DateTime   @default(now())
+  muted     Boolean    @default(false)
 
   @@unique([groupId, citizenId])
   @@index([citizenId, joinedAt])

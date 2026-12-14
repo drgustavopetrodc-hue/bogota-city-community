@@ -65,8 +65,11 @@ export type ChatSummary = {
   kind: "direct" | "group";
   phoneNumber: string | null;
   name: string;
+  photo?: string | null;
+  description?: string;
+  muted?: boolean;
   members?: string[];
-  memberDetails?: { id: string; name: string }[];
+  memberDetails?: { id: string; name: string; photo?: string | null }[];
   lastMessage: { body: string; createdAt: string; senderId: string } | null;
   updatedAt: string;
 };
@@ -77,6 +80,12 @@ export type ChatMessage = {
   createdAt: string;
   senderId: string;
   senderName: string;
+};
+
+export type WhatsAppProfile = {
+  name: string;
+  description: string;
+  photo: string | null;
 };
 
 export type InventoryItem = {

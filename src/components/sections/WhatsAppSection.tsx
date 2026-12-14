@@ -3,7 +3,7 @@
 import { signIn } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "next-auth";
-import type { ChatMessage, ChatSummary, Citizen, Tab } from "@/lib/types";
+import type { ChatMessage, ChatSummary, Citizen, Tab, WhatsAppProfile } from "@/lib/types";
 import { WhatsAppIcon } from "../icons";
 import VoiceCallPanel from "./VoiceCallPanel";
 import GroupVoiceCallPanel from "./GroupVoiceCallPanel";
@@ -17,6 +17,12 @@ type Props = {
 function displayPhone(phone: string | null | undefined) {
   if (!phone) return "Número no disponible";
   return `+57 ${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`;
+}
+
+function Avatar({ photo, name, size = "h-10 w-10" }: { photo?: string | null; name: string; size?: string }) {
+  return photo
+    ? <img src={photo} alt="" className={`${size} shrink-0 rounded-full bg-[#075e54] object-cover`} />
+    : <span className={`grid ${size} shrink-0 place-items-center rounded-full bg-[#075e54] font-semibold text-white`}>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
 async function readJson<T>(response: Response): Promise<T & { error?: string }> {
@@ -46,6 +52,16 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
   const [myCitizenId, setMyCitizenId] = useState("");
   const [groupName, setGroupName] = useState("");
   const [groupNumbers, setGroupNumbers] = useState("");
+  const [profile, setProfile] = useState<WhatsAppProfile | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [groupMenuOpen, setGroupMenuOpen] = useState(false);
+  const [groupDescription, setGroupDescription] = useState("");
+  const [groupPhoto, setGroupPhoto] = useState<string | null>(null);
+  const [addGroupNumbers, setAddGroupNumbers] = useState("");
+  const [contextMessage, setContextMessage] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState("");
   const [pushStatus, setPushStatus] = useState<"loading" | "enabled" | "disabled" | "unavailable">("loading");
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState("");
@@ -53,6 +69,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
   const messagesListRef = useRef<HTMLOListElement>(null);
   const messageInputRef = useRef<HTMLInputElement>(null);
   const shouldScrollToBottom = useRef(true);
+  const selected = conversations.find((item) => item.id === selectedId);
 
   const loadConversations = useCallback(async () => {
     const data = await readJson<{
@@ -66,6 +83,14 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
         ? current
         : data.conversations[0]?.id ?? null,
     );
+  }, []);
+
+  const loadProfile = useCallback(async () => {
+    const data = await readJson<{ profile: WhatsAppProfile & { customPhoto?: string | null } }>(
+      await fetch("/api/chat/profile", { cache: "no-store" }),
+    );
+    setProfile(data.profile);
+    setProfilePhoto(data.profile.customPhoto ?? null);
   }, []);
 
   const loadMessages = useCallback(async (conversationId: string, kind: ChatSummary["kind"]) => {
@@ -99,19 +124,31 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
       }
     };
     void refresh();
+    void loadProfile().catch((reason) => {
+      if (active) setError(reason instanceof Error ? reason.message : "No se pudo cargar el perfil de WhatsApp.");
+    });
     const interval = window.setInterval(() => void refresh(), 8_000);
     return () => {
       active = false;
       window.clearInterval(interval);
     };
-  }, [session, loadConversations]);
+  }, [session, loadConversations, loadProfile]);
 
   useEffect(() => {
     shouldScrollToBottom.current = true;
     setShowComposeTools(false);
+    setGroupMenuOpen(false);
+    setContextMessage(null);
+    setEditingMessageId(null);
     setMessages([]);
     setDraft("");
   }, [selectedId]);
+
+  useEffect(() => {
+    if (selected?.kind !== "group") return;
+    setGroupDescription(selected.description ?? "");
+    setGroupPhoto(selected.photo ?? null);
+  }, [selectedId, conversations]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -300,6 +337,144 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
     }
   };
 
+  const readPhotoFile = (file: File, setter: (value: string | null) => void) => {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 1_000_000) {
+      setError("Usa una imagen PNG, JPEG o WebP de máximo 1 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setter(reader.result);
+    };
+    reader.onerror = () => setError("No se pudo leer la imagen.");
+    reader.readAsDataURL(file);
+  };
+
+  const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!profile) return;
+    setBusy(true);
+    setError("");
+    try {
+      const data = await readJson<{ profile: WhatsAppProfile }>(await fetch("/api/chat/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: profile.name, description: profile.description, photo: profilePhoto }),
+      }));
+      setProfile({ ...data.profile, photo: data.profile.photo ?? profile.photo });
+      setProfileOpen(false);
+      await loadConversations();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo guardar el perfil.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveGroupDetails = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected || selected.kind !== "group") return;
+    setBusy(true);
+    setError("");
+    try {
+      await readJson(await fetch(`/api/chat/groups/${encodeURIComponent(selected.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: groupDescription, photo: groupPhoto }),
+      }));
+      setGroupMenuOpen(false);
+      await loadConversations();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo actualizar el grupo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addGroupMembers = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected || selected.kind !== "group") return;
+    setBusy(true);
+    setError("");
+    try {
+      const phoneNumbers = addGroupNumbers.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
+      await readJson(await fetch(`/api/chat/groups/${encodeURIComponent(selected.id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phoneNumbers }),
+      }));
+      setAddGroupNumbers("");
+      setGroupMenuOpen(false);
+      await loadConversations();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudieron agregar los miembros.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleConversationMute = async () => {
+    if (!selected) return;
+    setBusy(true);
+    setError("");
+    try {
+      const muted = !selected.muted;
+      const endpoint = selected.kind === "group"
+        ? `/api/chat/groups/${encodeURIComponent(selected.id)}`
+        : "/api/chat/preferences";
+      await readJson(await fetch(endpoint, {
+        method: selected.kind === "group" ? "PATCH" : "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(selected.kind === "group" ? { muted } : { conversationId: selected.id, muted }),
+      }));
+      await loadConversations();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo cambiar el silencio de notificaciones.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveEditedMessage = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected || !editingMessageId || !editingDraft.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await readJson(await fetch("/api/chat/messages", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "edit", messageId: editingMessageId, kind: selected.kind, body: editingDraft }),
+      }));
+      setEditingMessageId(null);
+      setEditingDraft("");
+      await loadMessages(selected.id, selected.kind);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo editar el mensaje.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteMessage = async (messageId: string) => {
+    if (!selected || !window.confirm("¿Eliminar este mensaje?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await readJson(await fetch("/api/chat/messages", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId, kind: selected.kind }),
+      }));
+      setContextMessage(null);
+      await Promise.all([loadMessages(selected.id, selected.kind), loadConversations()]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo eliminar el mensaje.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!session) {
     return (
       <section className="glass mx-auto max-w-xl space-y-4 p-8 text-center">
@@ -322,8 +497,6 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
     );
   }
 
-  const selected = conversations.find((item) => item.id === selectedId);
-
   return (
     <section className="stagger space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-[#075e54] p-4">
@@ -334,10 +507,44 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
             <p className="text-xs text-emerald-100">Mensajes privados de Bogota City</p>
           </div>
         </div>
-        <p className="rounded-full bg-black/15 px-3 py-2 font-mono text-sm text-white">
-          Tu número: {displayPhone(citizen.phoneNumber)}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="rounded-full bg-black/15 px-3 py-2 font-mono text-sm text-white">
+            Tu número: {displayPhone(citizen.phoneNumber)}
+          </p>
+          <button type="button" onClick={() => setProfileOpen((open) => !open)} className="rounded-full bg-black/15 px-3 py-2 text-sm font-semibold text-white">
+            Mi perfil
+          </button>
+        </div>
       </header>
+
+      {profileOpen && profile && (
+        <form onSubmit={(event) => void saveProfile(event)} className="grid gap-3 rounded-2xl border border-white/10 bg-[#202c33] p-4 sm:grid-cols-[auto_1fr]">
+          <div className="flex items-center gap-3 sm:flex-col">
+            <Avatar photo={profilePhoto ?? profile.photo} name={profile.name} size="h-16 w-16" />
+            <label className="cursor-pointer rounded-lg bg-white/10 px-3 py-2 text-xs text-white">
+              Cambiar foto
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) readPhotoFile(file, setProfilePhoto);
+                event.currentTarget.value = "";
+              }} />
+            </label>
+            {profilePhoto && <button type="button" onClick={() => setProfilePhoto(null)} className="text-xs text-emerald-200">Quitar foto</button>}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-xs text-slate-300">Nombre en WhatsApp
+              <input required maxLength={40} value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} className="input mt-1 !bg-black/20" />
+            </label>
+            <label className="text-xs text-slate-300">Descripción
+              <input maxLength={120} value={profile.description} onChange={(event) => setProfile({ ...profile, description: event.target.value })} className="input mt-1 !bg-black/20" placeholder="Disponible" />
+            </label>
+            <div className="flex gap-2 sm:col-span-2">
+              <button type="submit" disabled={busy} className="btn-primary !py-2">Guardar perfil</button>
+              <button type="button" onClick={() => setProfileOpen(false)} className="btn-ghost !py-2">Cancelar</button>
+            </div>
+          </div>
+        </form>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3">
         <div>
@@ -421,9 +628,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
                 onClick={() => setSelectedId(item.id)}
                 className={`flex w-full items-center gap-3 border-b border-white/5 px-4 py-3 text-left hover:bg-white/5 ${selectedId === item.id ? "bg-white/10" : ""}`}
               >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#075e54] font-semibold text-white">
-                  {item.name.slice(0, 1).toUpperCase()}
-                </span>
+                <Avatar photo={item.photo} name={item.name} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-white">{item.name}</span>
                   <span className="block truncate text-[11px] text-slate-400">
@@ -440,27 +645,78 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
         <div className="whatsapp-conversation-pane flex min-h-[360px] min-w-0 flex-col">
           {selected ? (
             <>
-              <div className="flex items-center gap-3 border-b border-white/10 bg-[#202c33] px-4 py-3">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-[#075e54] font-semibold text-white">
-                  {selected.name.slice(0, 1).toUpperCase()}
-                </span>
+              <div className="relative flex items-center gap-3 border-b border-white/10 bg-[#202c33] px-4 py-3">
+                <Avatar photo={selected.photo} name={selected.name} size="h-9 w-9" />
                 <div>
                   <p className="text-sm font-semibold text-white">{selected.name}</p>
                   <p className="text-[11px] text-slate-400">
                     {selected.kind === "group"
                       ? `${selected.members?.length ?? 0} participantes`
-                      : displayPhone(selected.phoneNumber)}
+                      : selected.description || displayPhone(selected.phoneNumber)}
                   </p>
                 </div>
+                <button type="button" aria-label="Opciones del chat" aria-expanded={groupMenuOpen} onClick={() => setGroupMenuOpen((open) => !open)} className="ml-auto grid h-9 w-9 place-items-center rounded-full text-xl text-slate-200 hover:bg-white/10">⋮</button>
+                {groupMenuOpen && (
+                  <div className="absolute right-2 top-12 z-20 max-h-[75vh] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto rounded-xl border border-white/10 bg-[#202c33] p-4 shadow-2xl">
+                    <button type="button" onClick={() => void toggleConversationMute()} className="w-full rounded-lg bg-white/5 px-3 py-2 text-left text-sm text-white">
+                      {selected.muted ? "Activar notificaciones" : "Silenciar notificaciones"}
+                    </button>
+                    {selected.kind === "group" && (
+                      <>
+                        <form onSubmit={(event) => void saveGroupDetails(event)} className="space-y-2 border-t border-white/10 pt-3">
+                          <label className="block text-xs text-slate-300">Foto del grupo
+                            <input type="file" accept="image/png,image/jpeg,image/webp" className="mt-1 block w-full text-xs text-slate-300" onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              if (file) readPhotoFile(file, setGroupPhoto);
+                              event.currentTarget.value = "";
+                            }} />
+                          </label>
+                          {groupPhoto && <button type="button" onClick={() => setGroupPhoto(null)} className="text-xs text-emerald-200">Quitar foto</button>}
+                          <label className="block text-xs text-slate-300">Descripción
+                            <textarea maxLength={500} value={groupDescription} onChange={(event) => setGroupDescription(event.target.value)} className="input mt-1 min-h-20 !bg-black/20" />
+                          </label>
+                          <button type="submit" disabled={busy} className="btn-primary w-full !py-2">Guardar grupo</button>
+                        </form>
+                        <form onSubmit={(event) => void addGroupMembers(event)} className="space-y-2 border-t border-white/10 pt-3">
+                          <label className="block text-xs text-slate-300">Agregar por número
+                            <textarea required value={addGroupNumbers} onChange={(event) => setAddGroupNumbers(event.target.value)} placeholder="Números separados por coma o salto de línea" className="input mt-1 min-h-16 !bg-black/20" />
+                          </label>
+                          <button type="submit" disabled={busy} className="btn-ghost w-full !py-2">Agregar miembros</button>
+                        </form>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
-              <ol ref={messagesListRef} className="flex-1 space-y-2 overflow-y-auto bg-[radial-gradient(circle_at_top,#17252b,#0b141a_60%)] p-4">
+              <ol ref={messagesListRef} onClick={() => setContextMessage(null)} className="flex-1 space-y-2 overflow-y-auto bg-[radial-gradient(circle_at_top,#17252b,#0b141a_60%)] p-4">
                 {messages.map((message) => {
                   const mine = message.senderId === myCitizenId;
                   return (
-                    <li key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                    <li
+                      key={message.id}
+                      className={`flex ${mine ? "justify-end" : "justify-start"}`}
+                      onContextMenu={(event) => {
+                        if (!mine) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setContextMessage({
+                          id: message.id,
+                          x: Math.min(event.clientX, window.innerWidth - 160),
+                          y: Math.min(event.clientY, window.innerHeight - 100),
+                        });
+                      }}
+                    >
                       <article className={`max-w-[85%] rounded-xl px-3 py-2 ${mine ? "bg-[#005c4b]" : "bg-[#202c33]"}`}>
                         {!mine && <p className="mb-1 text-[10px] font-semibold text-emerald-300">{message.senderName}</p>}
-                        <p className="whitespace-pre-wrap break-words text-sm text-white">{message.body}</p>
+                        {editingMessageId === message.id ? (
+                          <form onSubmit={(event) => void saveEditedMessage(event)} onClick={(event) => event.stopPropagation()} className="min-w-[220px] space-y-2">
+                            <textarea required maxLength={2000} autoFocus value={editingDraft} onChange={(event) => setEditingDraft(event.target.value)} className="input min-h-20 !bg-black/20" />
+                            <div className="flex justify-end gap-2">
+                              <button type="button" onClick={() => setEditingMessageId(null)} className="text-xs text-slate-200">Cancelar</button>
+                              <button type="submit" disabled={busy || !editingDraft.trim()} className="text-xs font-semibold text-emerald-200">Guardar</button>
+                            </div>
+                          </form>
+                        ) : <p className="whitespace-pre-wrap break-words text-sm text-white">{message.body}</p>}
                         <time className="mt-1 block text-right text-[9px] text-slate-300">
                           {new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}
                         </time>
@@ -470,6 +726,23 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
                 })}
                 {!messages.length && <li className="py-8 text-center text-xs text-slate-500">Envía el primer mensaje.</li>}
               </ol>
+              {contextMessage && (
+                <div
+                  className="fixed z-50 min-w-36 overflow-hidden rounded-lg border border-white/10 bg-[#202c33] py-1 shadow-xl"
+                  style={{ left: contextMessage.x, top: contextMessage.y }}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <button type="button" onClick={() => {
+                    const message = messages.find((item) => item.id === contextMessage.id);
+                    if (message) {
+                      setEditingMessageId(message.id);
+                      setEditingDraft(message.body);
+                    }
+                    setContextMessage(null);
+                  }} className="block w-full px-4 py-2 text-left text-sm text-white hover:bg-white/10">Editar</button>
+                  <button type="button" onClick={() => void deleteMessage(contextMessage.id)} className="block w-full px-4 py-2 text-left text-sm text-red-200 hover:bg-white/10">Eliminar</button>
+                </div>
+              )}
               <form onSubmit={(event) => void sendMessage(event)} className="flex gap-2 border-t border-white/10 bg-[#202c33] p-3">
                 <input
                   ref={messageInputRef}

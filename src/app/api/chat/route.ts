@@ -23,8 +23,9 @@ export async function GET() {
       where: { OR: [{ leftCitizenId: citizen.id }, { rightCitizenId: citizen.id }] },
       orderBy: { updatedAt: "desc" },
       include: {
-        leftCitizen: { select: { id: true, nombres: true, apellidos: true, phoneLine: { select: { phoneNumber: true } } } },
-        rightCitizen: { select: { id: true, nombres: true, apellidos: true, phoneLine: { select: { phoneNumber: true } } } },
+        leftCitizen: { select: { id: true, nombres: true, apellidos: true, whatsappName: true, whatsappPhoto: true, whatsappDescription: true, phoneLine: { select: { phoneNumber: true } } } },
+        rightCitizen: { select: { id: true, nombres: true, apellidos: true, whatsappName: true, whatsappPhoto: true, whatsappDescription: true, phoneLine: { select: { phoneNumber: true } } } },
+        preferences: { where: { citizenId: citizen.id }, select: { muted: true } },
         messages: { orderBy: { createdAt: "desc" }, take: 1 },
       },
     });
@@ -35,7 +36,7 @@ export async function GET() {
       include: {
         members: {
           include: {
-            citizen: { select: { id: true, nombres: true, apellidos: true } },
+            citizen: { select: { id: true, nombres: true, apellidos: true, whatsappName: true, whatsappPhoto: true } },
           },
         },
         messages: {
@@ -49,10 +50,14 @@ export async function GET() {
         ? conversation.rightCitizen
         : conversation.leftCitizen;
       const message = conversation.messages[0];
+      const preference = conversation.preferences[0];
       return {
         id: conversation.id,
         kind: "direct" as const,
-        name: `${peer.nombres} ${peer.apellidos}`,
+        name: peer.whatsappName || `${peer.nombres} ${peer.apellidos}`,
+        photo: peer.whatsappPhoto,
+        description: peer.whatsappDescription,
+        muted: preference?.muted ?? false,
         phoneNumber: peer.phoneLine?.phoneNumber ?? null,
         lastMessage: message
           ? { body: message.body, createdAt: message.createdAt, senderId: message.senderId }
@@ -66,11 +71,15 @@ export async function GET() {
         id: group.id,
         kind: "group" as const,
         name: group.name,
+        description: group.description,
+        photo: group.photo,
+        muted: group.members.find((member) => member.citizenId === citizen.id)?.muted ?? false,
         phoneNumber: null,
-        members: group.members.map((member) => `${member.citizen.nombres} ${member.citizen.apellidos}`),
+        members: group.members.map((member) => member.citizen.whatsappName || `${member.citizen.nombres} ${member.citizen.apellidos}`),
         memberDetails: group.members.map((member) => ({
           id: member.citizen.id,
-          name: `${member.citizen.nombres} ${member.citizen.apellidos}`,
+          name: member.citizen.whatsappName || `${member.citizen.nombres} ${member.citizen.apellidos}`,
+          photo: member.citizen.whatsappPhoto,
         })),
         lastMessage: message
           ? { body: message.body, createdAt: message.createdAt, senderId: message.senderId }
@@ -131,8 +140,8 @@ export async function POST(request: Request) {
       create: { leftCitizenId, rightCitizenId },
       update: {},
       include: {
-        leftCitizen: { select: { nombres: true, apellidos: true, phoneLine: { select: { phoneNumber: true } } } },
-        rightCitizen: { select: { nombres: true, apellidos: true, phoneLine: { select: { phoneNumber: true } } } },
+        leftCitizen: { select: { nombres: true, apellidos: true, whatsappName: true, whatsappPhoto: true, whatsappDescription: true, phoneLine: { select: { phoneNumber: true } } } },
+        rightCitizen: { select: { nombres: true, apellidos: true, whatsappName: true, whatsappPhoto: true, whatsappDescription: true, phoneLine: { select: { phoneNumber: true } } } },
       },
     });
     const peer = conversation.leftCitizenId === citizen.id
@@ -142,7 +151,9 @@ export async function POST(request: Request) {
       conversation: {
         id: conversation.id,
         kind: "direct",
-        name: `${peer.nombres} ${peer.apellidos}`,
+        name: peer.whatsappName || `${peer.nombres} ${peer.apellidos}`,
+        photo: peer.whatsappPhoto,
+        description: peer.whatsappDescription,
         phoneNumber: peer.phoneLine?.phoneNumber ?? null,
         lastMessage: null,
         updatedAt: conversation.updatedAt,

@@ -36,7 +36,7 @@ export async function GET(request: Request) {
           where: { groupId: conversationId },
           orderBy: { createdAt: "desc" },
           take: 100,
-          include: { sender: { select: { nombres: true, apellidos: true } } },
+          include: { sender: { select: { nombres: true, apellidos: true, whatsappName: true } } },
         });
       })()
       : await (async () => {
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
           where: { conversationId },
           orderBy: { createdAt: "desc" },
           take: 100,
-          include: { sender: { select: { nombres: true, apellidos: true } } },
+          include: { sender: { select: { nombres: true, apellidos: true, whatsappName: true } } },
         });
       })();
     if (!messages) return NextResponse.json({ error: "No tienes acceso a esta conversación." }, { status: 403 });
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
         id: message.id,
         body: message.body,
         senderId: message.senderId,
-        senderName: `${message.sender.nombres} ${message.sender.apellidos}`,
+        senderName: message.sender.whatsappName || `${message.sender.nombres} ${message.sender.apellidos}`,
         createdAt: message.createdAt,
       })),
     });
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
       });
       if (!membership) return NextResponse.json({ error: "No tienes acceso a esta conversación." }, { status: 403 });
       const members = await prisma.chatGroupMember.findMany({
-        where: { groupId: conversationId, citizenId: { not: citizen.id } },
+        where: { groupId: conversationId, citizenId: { not: citizen.id }, muted: false },
         select: { citizenId: true },
       });
       message = await prisma.$transaction(async (tx) => {
@@ -138,7 +138,12 @@ export async function POST(request: Request) {
         });
         return created;
       });
-      recipients = [conversation.leftCitizenId, conversation.rightCitizenId].filter((id) => id !== citizen.id);
+      const peerId = [conversation.leftCitizenId, conversation.rightCitizenId].find((id) => id !== citizen.id)!;
+      const preference = await prisma.chatDirectPreference.findUnique({
+        where: { conversationId_citizenId: { conversationId, citizenId: peerId } },
+        select: { muted: true },
+      });
+      recipients = preference?.muted ? [] : [peerId];
       conversationName = "un chat";
     }
 
@@ -164,4 +169,69 @@ export async function POST(request: Request) {
     console.error("No se pudo enviar el mensaje:", error);
     return NextResponse.json({ error: "No se pudo enviar el mensaje." }, { status: 500 });
   }
+}
+
+async function updateMessage(request: Request, action: "edit" | "delete") {
+  const session = await getServerSession(authOptions);
+  const discordId = session?.user?.discordId;
+  if (!discordId) return NextResponse.json({ error: "Inicia sesión con Discord." }, { status: 401 });
+  const body: unknown = await request.json().catch(() => null);
+  if (!isObject(body) || typeof body.messageId !== "string" || (body.kind !== "group" && body.kind !== "direct")) {
+    return NextResponse.json({ error: "El mensaje no es válido." }, { status: 400 });
+  }
+  const messageBody = action === "edit" && typeof body.body === "string" ? body.body.trim() : "";
+  if (action === "edit" && (!messageBody || messageBody.length > 2000)) {
+    return NextResponse.json({ error: "El mensaje debe tener entre 1 y 2000 caracteres." }, { status: 400 });
+  }
+  try {
+    const citizen = await getActiveChatCitizen(discordId);
+    if (!citizen) return NextResponse.json({ error: "Registra una cédula para usar WhatsApp." }, { status: 409 });
+    if (body.kind === "group") {
+      const message = await prisma.chatGroupMessage.findUnique({
+        where: { id: body.messageId },
+        select: { id: true, senderId: true, groupId: true },
+      });
+      if (!message || message.senderId !== citizen.id) {
+        return NextResponse.json({ error: "Solo puedes modificar tus propios mensajes." }, { status: 403 });
+      }
+      const membership = await prisma.chatGroupMember.findUnique({
+        where: { groupId_citizenId: { groupId: message.groupId, citizenId: citizen.id } },
+        select: { id: true },
+      });
+      if (!membership) return NextResponse.json({ error: "No tienes acceso a este grupo." }, { status: 403 });
+      if (action === "delete") await prisma.chatGroupMessage.delete({ where: { id: message.id } });
+      else await prisma.chatGroupMessage.update({ where: { id: message.id }, data: { body: messageBody } });
+    } else {
+      const message = await prisma.chatMessage.findUnique({
+        where: { id: body.messageId },
+        select: { id: true, senderId: true, conversationId: true },
+      });
+      if (!message || message.senderId !== citizen.id) {
+        return NextResponse.json({ error: "Solo puedes modificar tus propios mensajes." }, { status: 403 });
+      }
+      const conversation = await prisma.chatConversation.findFirst({
+        where: { id: message.conversationId, OR: [{ leftCitizenId: citizen.id }, { rightCitizenId: citizen.id }] },
+        select: { id: true },
+      });
+      if (!conversation) return NextResponse.json({ error: "No tienes acceso a esta conversación." }, { status: 403 });
+      if (action === "delete") await prisma.chatMessage.delete({ where: { id: message.id } });
+      else await prisma.chatMessage.update({ where: { id: message.id }, data: { body: messageBody } });
+    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error(`No se pudo ${action === "edit" ? "editar" : "eliminar"} el mensaje:`, error);
+    return NextResponse.json({ error: `No se pudo ${action === "edit" ? "editar" : "eliminar"} el mensaje.` }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const body: unknown = await request.clone().json().catch(() => null);
+  if (!isObject(body) || body.action !== "edit") {
+    return NextResponse.json({ error: "Acción de mensaje no válida." }, { status: 400 });
+  }
+  return updateMessage(request, "edit");
+}
+
+export async function DELETE(request: Request) {
+  return updateMessage(request, "delete");
 }
