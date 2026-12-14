@@ -8,13 +8,14 @@ import { FormField, SelectField } from "../ui";
 import { Badge, CitizenPicker, PanelCard, ProfileCard, useProfile, useRunner, type Notify } from "./shared";
 
 type Stats = { citizens: number; activeRecords: number; openCases: number; vehicles: number };
-type Area = "juntas" | "rrhh" | "administracion" | "moderacion";
+type Area = "juntas" | "rrhh" | "administracion" | "moderacion" | "propiedades";
 
 const AREAS: { id: Area; label: string; description: string }[] = [
   { id: "juntas", label: "Junta Directiva", description: "Gestión general de la página y eliminación de registros." },
   { id: "rrhh", label: "Recursos Humanos", description: "Gestión del staff, cargos y advertencias." },
   { id: "administracion", label: "Administración", description: "Reinicio de personajes por CK." },
   { id: "moderacion", label: "Moderación", description: "Sanciones administrativas y suspensión del portal." },
+  { id: "propiedades", label: "Propiedades RP", description: "Registra y asigna propiedades para el mercado de roleplay." },
 ];
 
 export default function AdminPanel({ notify }: { notify: Notify }) {
@@ -54,8 +55,99 @@ export default function AdminPanel({ notify }: { notify: Notify }) {
           {area === "rrhh" && <HumanResourcesArea notify={notify} />}
           {area === "administracion" && <DataManagementArea mode="ck" />}
           {area === "moderacion" && <ModerationArea notify={notify} />}
+          {area === "propiedades" && <PropertiesArea notify={notify} />}
         </section>
       </div>
+    </div>
+  );
+}
+
+type AdminProperty = {
+  id: string;
+  name: string;
+  address: string;
+  description: string;
+  createdAt: string;
+  citizen: { nuip: string; nombres: string; apellidos: string };
+};
+
+function PropertiesArea({ notify }: { notify: Notify }) {
+  const [properties, setProperties] = useState<AdminProperty[]>([]);
+  const [form, setForm] = useState({ ownerNuip: "", name: "", address: "", description: "" });
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const loadProperties = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await panelFetch<{ properties: AdminProperty[] }>("/api/panel/admin/properties");
+      setProperties(data.properties);
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudieron cargar las propiedades.");
+    } finally {
+      setLoading(false);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    void loadProperties();
+  }, [loadProperties]);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await panelFetch("/api/panel/admin/properties", { method: "POST", body: form });
+      notify("success", "Propiedad RP registrada y asignada.");
+      setForm({ ownerNuip: "", name: "", address: "", description: "" });
+      await loadProperties();
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "No se pudo registrar la propiedad.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PanelCard title="Registrar propiedad de roleplay">
+        <p className="mb-4 text-sm text-slate-400">
+          Solo el personal administrador puede crear estas propiedades y asignarlas a un ciudadano. Después, su propietario podrá publicarlas en la Deep Web.
+        </p>
+        <form onSubmit={(event) => void submit(event)} className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm text-slate-300">NUIP del propietario
+            <input required inputMode="numeric" maxLength={14} value={form.ownerNuip} onChange={(event) => setForm({ ...form, ownerNuip: event.target.value })} className="input mt-1" placeholder="Número de cédula" />
+          </label>
+          <label className="text-sm text-slate-300">Nombre de la propiedad
+            <input required minLength={2} maxLength={80} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="input mt-1" placeholder="Casa, finca, apartamento…" />
+          </label>
+          <label className="text-sm text-slate-300 sm:col-span-2">Dirección o ubicación RP
+            <input required minLength={3} maxLength={120} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} className="input mt-1" placeholder="Ubicación única dentro del roleplay" />
+          </label>
+          <label className="text-sm text-slate-300 sm:col-span-2">Descripción
+            <textarea maxLength={500} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className="input mt-1 min-h-20" placeholder="Detalles para identificar la propiedad." />
+          </label>
+          <button type="submit" disabled={busy} className="btn-primary sm:col-span-2">
+            {busy ? "Registrando…" : "Registrar y asignar propiedad"}
+          </button>
+        </form>
+      </PanelCard>
+
+      <PanelCard title="Propiedades registradas">
+        {loading ? <p className="text-sm text-slate-400">Cargando propiedades…</p> : properties.length ? (
+          <ul className="divide-y divide-white/10">
+            {properties.map((property) => (
+              <li key={property.id} className="py-3">
+                <p className="font-semibold text-white">{property.name}</p>
+                <p className="mt-1 text-xs text-slate-400">{property.address}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Titular: {property.citizen.nombres} {property.citizen.apellidos} · C.C. {property.citizen.nuip} · Registrada {formatDate(property.createdAt)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-slate-400">Todavía no hay propiedades registradas.</p>}
+      </PanelCard>
     </div>
   );
 }

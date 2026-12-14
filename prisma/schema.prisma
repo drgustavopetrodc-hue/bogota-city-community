@@ -46,6 +46,11 @@ model Citizen {
   chatGroupMemberships ChatGroupMember[]
   chatGroupMessages ChatGroupMessage[] @relation("ChatGroupSender")
   directChatPreferences ChatDirectPreference[]
+  deepWebListingsSold DeepWebListing[] @relation("DeepWebSeller")
+  deepWebListingsBought DeepWebListing[] @relation("DeepWebBuyer")
+  deepWebVpnInventory DeepWebVpnInventory[]
+  deepWebVisits DeepWebVisit[]
+  propertiesOwned DeepWebProperty[]
   pushSubscriptions PushSubscription[]
   callsInitiated VoiceCall[] @relation("VoiceCallCaller")
   callsReceived VoiceCall[] @relation("VoiceCallCallee")
@@ -297,6 +302,71 @@ model Vehicle {
   emisor    String
   createdAt DateTime @default(now())
   permisos  VehiclePermit[]
+  deepWebListings DeepWebListing[]
+}
+
+model DeepWebProperty {
+  id          String            @id @default(cuid())
+  citizenId   String
+  citizen     Citizen           @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  name        String
+  address     String            @unique
+  description String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  listings    DeepWebListing[]
+
+  @@index([citizenId, createdAt])
+}
+
+model DeepWebListing {
+  id          String          @id @default(cuid())
+  sellerId    String
+  seller      Citizen         @relation("DeepWebSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  buyerId     String?
+  buyer       Citizen?        @relation("DeepWebBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  assetType   String
+  vehicleId   String?
+  vehicle     Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  propertyId  String?
+  property    DeepWebProperty? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  price       Int
+  status      String          @default("ACTIVE")
+  createdAt   DateTime        @default(now())
+  soldAt      DateTime?
+
+  @@index([status, createdAt])
+  @@index([sellerId, status])
+  @@index([vehicleId, status])
+  @@index([propertyId, status])
+}
+
+model DeepWebVpnInventory {
+  id        String   @id @default(cuid())
+  citizenId String
+  citizen   Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  tier      String
+  quantity  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([citizenId, tier])
+}
+
+model DeepWebVisit {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  visitKey    String
+  vpnTier     String?
+  riskPercent Int
+  hacked      Boolean
+  stolenAmount Int     @default(0)
+  createdAt   DateTime @default(now())
+
+  @@unique([citizenId, visitKey])
+  @@index([citizenId, createdAt])
 }
 
 model VehiclePermit {

@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { useMemo, useState } from "react";
 import type { PanelAccess, PanelId, Tab } from "@/lib/types";
 import { GoogleIcon } from "../icons";
+import DeepWebSection from "./DeepWebSection";
 import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
 import JudicialWorkspace from "@/components/judicial/JudicialWorkspace";
 import InstitutionWorkspace from "@/components/InstitutionWorkspace";
@@ -19,10 +20,17 @@ type SearchResult = {
   tab?: Tab;
   institution?: InstitutionPage;
   panel?: PanelId;
-  service?: "denuncia";
+  service?: "denuncia" | "deep-web";
 };
 
 const PUBLIC_RESULTS: SearchResult[] = [
+  {
+    id: "deep-web-market",
+    title: "Deep Web · Mercado RP",
+    address: "deepweb.rp.local/mercado",
+    description: "Mercado ficticio de vehículos y propiedades entre personajes. Acceso con riesgo de roleplay.",
+    service: "deep-web",
+  },
   {
     id: "ponal-public",
     title: "Policía Nacional · consulta de antecedentes",
@@ -105,6 +113,7 @@ export default function PanelsSection({
 }) {
   const [query, setQuery] = useState("");
   const [showComplaint, setShowComplaint] = useState(false);
+  const [showDeepWeb, setShowDeepWeb] = useState(false);
   const [institutionPage, setInstitutionPage] = useState<InstitutionPage | null>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase("es-CO");
   const results = useMemo(() => {
@@ -117,6 +126,10 @@ export default function PanelsSection({
         .includes(normalizedQuery),
     );
   }, [access, normalizedQuery]);
+
+  if (showDeepWeb) {
+    return <DeepWebSection session={session} onBack={() => setShowDeepWeb(false)} />;
+  }
 
   if (institutionPage) {
     const result = PRIVATE_RESULTS.find((item) => item.institution === institutionPage);
@@ -206,8 +219,8 @@ export default function PanelsSection({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar páginas institucionales"
-              aria-label="Buscar páginas institucionales"
+              placeholder="Buscar páginas institucionales o Deep Web"
+              aria-label="Buscar páginas institucionales o Deep Web"
               className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#202124] outline-none placeholder:text-[#80868b]"
             />
             <GoogleIcon className="h-5 w-5 shrink-0" />
@@ -242,6 +255,7 @@ export default function PanelsSection({
                       onClick={() => {
                         if (result.institution) setInstitutionPage(result.institution);
                         else if (result.service === "denuncia") setShowComplaint(true);
+                        else if (result.service === "deep-web") setShowDeepWeb(true);
                         else if (result.tab) onTab(result.tab);
                       }}
                       className="group block max-w-2xl text-left"

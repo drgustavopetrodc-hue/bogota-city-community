@@ -85,6 +85,23 @@ Las llamadas usan WebRTC y un servidor STUN público. Algunas redes corporativas
 o móviles bloquean las conexiones directas y necesitan un servidor TURN; sin
 TURN, la llamada puede no conectar en esas redes.
 
+## Deep Web · Mercado RP
+
+Google incluye un acceso ficticio a un mercado de roleplay para publicar y
+comprar vehículos propios y propiedades asignadas por administración. Cada
+entrada sortea el riesgo en el servidor: sin VPN es 70%; VPN Básico cuesta
+$250.000 COP y deja 40%; VPN Seguro cuesta $1.250.000 COP y deja 20%; VPN
+Blindado cuesta $3.500.000 COP y deja 5%. Cada unidad protege una entrada. Si
+ocurre el hackeo ficticio, se retiran el efectivo y el saldo bancario del
+personaje activo. Los movimientos se reflejan en la economía SQLite compartida
+con el bot.
+
+Administración registra las propiedades desde su panel y las asigna por NUIP;
+los ciudadanos solo pueden publicar bienes que tengan en su inventario. Para
+incorporar las tablas de este mercado en un entorno de despliegue, respalda
+primero la base de datos compartida y ejecuta `npm run db:sync` en ese entorno.
+No se debe crear una base de datos separada para el portal o el bot.
+
 ## Instalación como aplicación
 
 El portal incluye una PWA instalable desde Chrome en Android y desde Safari en
