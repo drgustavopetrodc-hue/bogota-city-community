@@ -79,7 +79,7 @@ export default function JudicialWorkspace({
   const currentId = current?.id ?? firstAvailable(GROUPS, access);
 
   return (
-    <main className={`judicial-page ${embedded ? "min-h-full bg-transparent" : "min-h-screen bg-slate-50"} text-slate-900`}>
+    <main className={`judicial-page ${embedded ? "judicial-page-embedded min-h-full bg-transparent" : "min-h-screen bg-slate-50"} text-slate-900`}>
       <div className="mx-auto max-w-[1600px] lg:flex">
         <aside className="border-b border-slate-200 bg-white px-4 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-5 lg:py-7">
           <div className="mb-6 flex items-start justify-between gap-3 lg:block">

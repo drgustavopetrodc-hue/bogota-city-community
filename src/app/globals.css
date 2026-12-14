@@ -849,3 +849,78 @@ body {
   .whatsapp-conversation-pane > ol { padding: 8px; }
   .whatsapp-conversation-pane > form { gap: 6px; padding: 8px; }
 }
+
+.judicial-page-embedded {
+  color-scheme: dark;
+}
+
+.judicial-page-embedded .bg-white {
+  background-color: rgba(13, 30, 52, .82) !important;
+}
+
+.judicial-page-embedded .bg-slate-50 {
+  background-color: rgba(255, 255, 255, .045) !important;
+}
+
+.judicial-page-embedded .bg-slate-100 {
+  background-color: rgba(255, 255, 255, .08) !important;
+}
+
+.judicial-page-embedded .bg-blue-50 {
+  background-color: rgba(59, 130, 246, .16) !important;
+}
+
+.judicial-page-embedded .bg-amber-50 {
+  background-color: rgba(245, 158, 11, .16) !important;
+}
+
+.judicial-page-embedded .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, .16) !important;
+}
+
+.judicial-page-embedded .bg-red-50 {
+  background-color: rgba(239, 68, 68, .16) !important;
+}
+
+.judicial-page-embedded .border-slate-100,
+.judicial-page-embedded .border-slate-200,
+.judicial-page-embedded .border-slate-300 {
+  border-color: rgba(219, 234, 254, .15) !important;
+}
+
+.judicial-page-embedded .text-slate-950,
+.judicial-page-embedded .text-slate-900,
+.judicial-page-embedded .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+.judicial-page-embedded .text-slate-700,
+.judicial-page-embedded .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.judicial-page-embedded .text-slate-500,
+.judicial-page-embedded .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+.judicial-page-embedded .text-blue-800,
+.judicial-page-embedded .text-blue-700 {
+  color: #bfdbfe !important;
+}
+
+.judicial-page-embedded .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+.judicial-page-embedded .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+.judicial-page-embedded .text-red-700 {
+  color: #fca5a5 !important;
+}
+
+.judicial-page-embedded .hover\:bg-slate-50:hover {
+  background-color: rgba(255, 255, 255, .08) !important;
+}
