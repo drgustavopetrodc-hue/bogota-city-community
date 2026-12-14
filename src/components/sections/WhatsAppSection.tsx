@@ -203,7 +203,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
           if (active) setPushStatus("unavailable");
           return;
         }
-        const registration = await navigator.serviceWorker.register("/sw.js");
+        const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();
         if (subscription) {
           await readJson(await fetch("/api/chat/push", {
@@ -305,7 +305,7 @@ export default function WhatsAppSection({ session, citizen, onTab }: Props) {
         await fetch("/api/chat/push", { cache: "no-store" }),
       );
       if (!config.publicKey) throw new Error("Las notificaciones no están configuradas en el servidor.");
-      const registration = await navigator.serviceWorker.register("/sw.js");
+      const registration = await navigator.serviceWorker.ready;
       const current = await registration.pushManager.getSubscription();
       if (current) {
         await readJson(await fetch("/api/chat/push", {

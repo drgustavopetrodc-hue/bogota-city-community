@@ -85,6 +85,16 @@ Las llamadas usan WebRTC y un servidor STUN público. Algunas redes corporativas
 o móviles bloquean las conexiones directas y necesitan un servidor TURN; sin
 TURN, la llamada puede no conectar en esas redes.
 
+## Instalación como aplicación
+
+El portal incluye una PWA instalable desde Chrome en Android y desde Safari en
+iPhone. La instalación requiere servir el sitio por HTTPS. En Android se puede
+usar el botón de instalación cuando Chrome lo ofrezca o seguir las instrucciones
+de Configuración. En iPhone, abre el sitio en Safari, pulsa **Compartir**,
+selecciona **Añadir a pantalla de inicio** y confirma. Web Push en iPhone requiere
+una versión compatible de iOS, instalar el sitio en la pantalla de inicio y
+autorizar las notificaciones.
+
 ## Estructura del código
 
 ```

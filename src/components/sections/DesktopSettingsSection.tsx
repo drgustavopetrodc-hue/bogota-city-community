@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Tab } from "@/lib/types";
 import { SettingsIcon } from "../icons";
 import { SectionHeading } from "../ui";
+import PwaInstallSection from "./PwaInstallSection";
 
 export const DEFAULT_DESKTOP_WALLPAPER = "/images/desktop-default.png";
 
@@ -69,6 +70,8 @@ export default function DesktopSettingsSection({
         title="Configuración"
         description="Personaliza el fondo y los efectos visuales. En celulares se usa un fondo azul predeterminado en lugar de la imagen del escritorio."
       />
+
+      <PwaInstallSection />
 
       <section className="glass space-y-5 p-5 sm:p-6">
         <div className="flex items-start gap-3">
