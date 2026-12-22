@@ -134,8 +134,14 @@ eliminados; escribe el cuerpo del commit con el detalle funcional para que el
 anuncio explique lo incorporado, no solo el nombre técnico de los archivos.
 
 En GitHub, agrega `DISCORD_BOT_TOKEN` en **Settings → Secrets and variables →
-Actions → New repository secret**. El bot debe tener permiso para ver el canal
-y enviar mensajes. Para publicar manualmente el resumen de elecciones, Nequi y
+Actions → New repository secret**. El bot debe poder ver y enviar mensajes en
+ambos canales. En `1581456711166857216` publicará dos avisos separados con el
+resumen del último anuncio de `1571736056531783740`: uno al iniciar el reinicio,
+antes de desconectarse, y otro cuando el bot vuelva a estar listo. Para leer el
+resumen necesita permiso para ver el canal de actualizaciones y leer su
+historial. Los avisos incluyen `@here` si el bot tiene permiso para mencionar a
+todos. Un cierre forzado no permite enviar el aviso de reinicio.
+Para publicar manualmente el resumen de elecciones, Nequi y
 Bancolombia de esta actualización, abre **Actions → Anuncios de actualizaciones
 → Run workflow** y usa el título y descripción detallada que vienen
 prellenados. El envío local también requiere `TOKEN` o `DISCORD_BOT_TOKEN`; no

@@ -49,6 +49,6 @@ async function execute(i) {
   }
   if (!process.env.SUPERVISOR) return R.warn(i, '⚠️ No hay supervisor: si lo reinicio no volverá a encender solo. Usa `node start.js` como comando de inicio.');
   await R.info(i, '🔄 Reiniciando...');
-  setTimeout(() => process.exit(0), 800);
+  setTimeout(() => process.kill(process.pid, 'SIGTERM'), 800);
 }
 module.exports = { data, execute };

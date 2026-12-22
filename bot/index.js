@@ -3,6 +3,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const { Client, GatewayIntentBits: G, Partials, Collection, REST, Routes, MessageFlags, Events } = require('discord.js');
 const log = require('./lib/log');
+const { publishStatusAnnouncement } = require('./lib/status-announcements');
 const { setMarca, R } = require('./utils');
 
 if (!process.env.TOKEN) { log.error('❌ Falta TOKEN en el archivo .env'); process.exit(78); }
@@ -27,6 +28,20 @@ for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
 }
 require('./events')(client);
 
+async function anunciarEstado(status) {
+  try {
+    const result = await publishStatusAnnouncement(client, status);
+    if (!result.updateFound) {
+      log.warn(`El aviso de ${status} no incluyó el resumen de actualizaciones: ${result.updateError?.message || 'no hay un anuncio reciente en el canal fuente.'}`);
+    }
+    if (!result.pinged) {
+      log.warn(`El aviso de ${status} se publicó sin @here; el bot no tiene permiso para mencionar a todos.`);
+    }
+  } catch (error) {
+    log.warn(`No se pudo publicar el aviso de ${status}: ${error.message}`);
+  }
+}
+
 client.once(Events.ClientReady, async () => {
   setMarca(client);
   // el nombre real de la cuenta del bot en Discord (Discord limita los cambios de nombre a ~2 por hora; si falla, se reintenta al próximo arranque)
@@ -49,11 +64,17 @@ client.once(Events.ClientReady, async () => {
   if (process.env.GUILD_ID && !gid) log.info('GUILD_ID del .env no es un ID válido (¿dejaste el texto de ejemplo?): se ignora y los comandos se registran de forma global para todos tus servidores.');
   if (gid && !client.guilds.cache.has(gid)) log.warn(`⚠️ GUILD_ID (${gid}) no coincide con ningún servidor donde está el bot. Usa uno de los IDs de arriba o borra GUILD_ID.`);
   if (gid) {
-    try { await rest.put(Routes.applicationGuildCommands(client.user.id, gid), { body }); return log.info('✅ Comandos registrados en el servidor'); }
+    try {
+      await rest.put(Routes.applicationGuildCommands(client.user.id, gid), { body });
+      log.info('✅ Comandos registrados en el servidor');
+      await anunciarEstado('startup');
+      return;
+    }
     catch (e) { log.error(`No pude registrar en GUILD_ID (${e.code || e.message}). Reinvita el bot con el scope applications.commands. Intento registro GLOBAL...`); }
   }
   try { await rest.put(Routes.applicationCommands(client.user.id), { body }); log.info('✅ Comandos registrados de forma global (pueden tardar unos minutos en aparecer)'); }
   catch (e) { log.error('Error registrando comandos', e); }
+  await anunciarEstado('startup');
 });
 
 const ultimo = new Map(); // anti-spam de comandos por usuario
@@ -83,6 +104,25 @@ client.on(Events.ShardError, (e) => log.error('Shard error', e));
 client.on(Events.ShardDisconnect, (ev, id) => log.warn(`Shard ${id} desconectado (${ev.code}); discord.js reconecta solo`));
 process.on('unhandledRejection', (e) => log.error('unhandledRejection', e));
 process.on('uncaughtException', (e) => log.error('uncaughtException', e));
+
+let cerrando = false;
+async function cerrarPorSenal(signal) {
+  if (cerrando) return;
+  cerrando = true;
+  log.info(`Recibida señal ${signal}; anunciando el reinicio antes de cerrar.`);
+  await anunciarEstado('restart');
+  client.destroy();
+  process.exit(0);
+}
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    cerrarPorSenal(signal).catch((error) => {
+      log.error(`Error al cerrar el bot por ${signal}`, error);
+      client.destroy();
+      process.exit(1);
+    });
+  });
+}
 
 client.login(process.env.TOKEN).catch((e) => {
   log.error('No se pudo iniciar sesión', e);
