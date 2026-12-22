@@ -1,6 +1,10 @@
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-require("dotenv").config();
+try {
+  require("dotenv").config();
+} catch (error) {
+  if (error.code !== "MODULE_NOT_FOUND") throw error;
+}
 
 const DEFAULT_CHANNEL_ID = "1571736056531783740";
 const MAX_MESSAGE_LENGTH = 1900;
