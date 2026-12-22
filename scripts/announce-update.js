@@ -49,11 +49,20 @@ function changedFiles(commit) {
   ];
 }
 
+function normalizeManualDetails(details) {
+  const normalized = details.replace(/\r\n/g, "\n").trim();
+  if (normalized.includes("\n") || !normalized.includes("•")) return normalized;
+  return normalized
+    .replace(/(\*\*[^*\r\n]+\*\*)/g, "\n\n$1")
+    .replace(/[ \t]*•[ \t]*/g, "\n• ")
+    .trim();
+}
+
 function buildMessage() {
   const manualTitle = process.env.ANNOUNCEMENT_TITLE?.trim();
   const manualDetails = process.env.ANNOUNCEMENT_DETAILS?.trim();
   if (manualTitle && manualDetails) {
-    return `📢 **Actualización de Bogotá RP**\n**${manualTitle}**\n\n${manualDetails}`;
+    return `📢 **Actualización de Bogotá RP**\n**${manualTitle}**\n\n${normalizeManualDetails(manualDetails)}`;
   }
 
   const commits = readPushCommits();
