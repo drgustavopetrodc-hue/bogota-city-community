@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import type { PanelAccess, PanelId, Tab } from "@/lib/types";
 import { GoogleIcon } from "../icons";
 import DeepWebSection from "./DeepWebSection";
+import ElectionsSection from "./ElectionsSection";
 import CitizenJudicialForms from "@/components/judicial/CitizenJudicialForms";
 import JudicialWorkspace from "@/components/judicial/JudicialWorkspace";
 import InstitutionWorkspace from "@/components/InstitutionWorkspace";
@@ -20,10 +21,17 @@ type SearchResult = {
   tab?: Tab;
   institution?: InstitutionPage;
   panel?: PanelId;
-  service?: "denuncia" | "deep-web";
+  service?: "denuncia" | "deep-web" | "elections";
 };
 
 const PUBLIC_RESULTS: SearchResult[] = [
+  {
+    id: "server-elections",
+    title: "Elecciones del servidor · Bogotá RP",
+    address: "bogota-rp.local/elecciones",
+    description: "Consulta las elecciones activas y emite tu voto de forma segura con tu cuenta de Discord.",
+    service: "elections",
+  },
   {
     id: "deep-web-market",
     title: "Deep Web · Mercado RP",
@@ -114,6 +122,7 @@ export default function PanelsSection({
   const [query, setQuery] = useState("");
   const [showComplaint, setShowComplaint] = useState(false);
   const [showDeepWeb, setShowDeepWeb] = useState(false);
+  const [showElections, setShowElections] = useState(false);
   const [institutionPage, setInstitutionPage] = useState<InstitutionPage | null>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase("es-CO");
   const results = useMemo(() => {
@@ -129,6 +138,16 @@ export default function PanelsSection({
 
   if (showDeepWeb) {
     return <DeepWebSection session={session} onBack={() => setShowDeepWeb(false)} />;
+  }
+
+  if (showElections) {
+    return (
+      <ElectionsSection
+        session={session}
+        isAdmin={Boolean(access?.admin)}
+        onBack={() => setShowElections(false)}
+      />
+    );
   }
 
   if (institutionPage) {
@@ -219,8 +238,8 @@ export default function PanelsSection({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar páginas institucionales o Deep Web"
-              aria-label="Buscar páginas institucionales o Deep Web"
+              placeholder="Buscar servicios, elecciones o Deep Web"
+              aria-label="Buscar servicios, elecciones o Deep Web"
               className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#202124] outline-none placeholder:text-[#80868b]"
             />
             <GoogleIcon className="h-5 w-5 shrink-0" />
@@ -256,6 +275,7 @@ export default function PanelsSection({
                         if (result.institution) setInstitutionPage(result.institution);
                         else if (result.service === "denuncia") setShowComplaint(true);
                         else if (result.service === "deep-web") setShowDeepWeb(true);
+                        else if (result.service === "elections") setShowElections(true);
                         else if (result.tab) onTab(result.tab);
                       }}
                       className="group block max-w-2xl text-left"

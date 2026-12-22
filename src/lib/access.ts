@@ -96,6 +96,10 @@ async function fetchRoles(discordId: string): Promise<string[]> {
   }
 }
 
+export async function getDiscordRoleIds(discordId: string): Promise<string[]> {
+  return fetchRoles(discordId);
+}
+
 function envIds(name: string) {
   return (process.env[name] ?? "")
     .split(",")

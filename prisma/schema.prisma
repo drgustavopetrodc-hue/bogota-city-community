@@ -27,6 +27,7 @@ model Citizen {
   expedicion      String
   efectivo        Int           @default(850000)
   banco           Int           @default(4250000)
+  bankCardType    String        @default("DEBIT")
   multas          Int           @default(0)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -396,6 +397,68 @@ model VehiclePermitInvoice {
 
   @@unique([vehiclePermitId, validUntil])
   @@index([citizenId, status])
+}
+
+model Election {
+  id          String      @id @default(cuid())
+  title       String
+  description String
+  status      String      @default("OPEN")
+  secretVote  Boolean     @default(true)
+  startDate   DateTime    @default(now())
+  endDate     DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  candidates  Candidate[]
+  votes       Vote[]
+  voterLogs   VoterLog[]
+
+  @@index([status, createdAt])
+}
+
+model SalaryPayout {
+  id          String   @id @default(cuid())
+  discordId   String   @unique
+  lastClaimAt DateTime?
+  updatedAt   DateTime @updatedAt
+}
+
+model Candidate {
+  id          String   @id @default(cuid())
+  electionId  String
+  name        String
+  partyOrRole String?
+  proposal    String?
+  avatarUrl   String?
+  createdAt   DateTime @default(now())
+  election    Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+
+  @@index([electionId, createdAt])
+}
+
+model VoterLog {
+  id             String   @id @default(cuid())
+  electionId     String
+  voterDiscordId String
+  voterUsername  String?
+  votedAt        DateTime @default(now())
+  election       Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@unique([electionId, voterDiscordId])
+}
+
+model Vote {
+  id             String    @id @default(cuid())
+  electionId     String
+  candidateId    String
+  voterDiscordId String?
+  createdAt      DateTime  @default(now())
+  election       Election  @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  candidate      Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([electionId])
+  @@index([candidateId])
 }
 
 model CourtCase {

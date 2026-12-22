@@ -57,6 +57,14 @@ export const WalletIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const NequiIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 4v16M18 4v16M6 12h12" />
+    <path d="M6 12 18 4M6 12l12 8" />
+    <circle cx="12" cy="12" r="9" />
+  </Icon>
+);
+
 export const CarIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="m3 13 1.8-5.2A2.5 2.5 0 0 1 7.2 6h9.6a2.5 2.5 0 0 1 2.4 1.8L21 13v5h-2v-2H5v2H3v-5Z" />

@@ -6,6 +6,7 @@ import { Header, MobileNav, TABS } from "@/components/Navigation";
 import { DesktopShortcuts, WindowsAppWindow, WindowsStartMenu } from "@/components/WindowsDesktop";
 import CedulaSection from "@/components/sections/CedulaSection";
 import EconomySection from "@/components/sections/EconomySection";
+import NequiSection from "@/components/sections/NequiSection";
 import HomeSection from "@/components/sections/HomeSection";
 import PanelsSection from "@/components/sections/PanelsSection";
 import WhatsAppSection from "@/components/sections/WhatsAppSection";
@@ -34,7 +35,7 @@ function PortalContent() {
   const { access } = usePanelAccess(portal.status === "authenticated");
   const suspended = portal.sanciones.some((sanction) => sanction.status === "ACTIVA");
   const tabs = TABS.filter((item) => {
-    if (item.id === "economia") return !suspended;
+    if (item.id === "economia" || item.id === "nequi") return !suspended;
     return true;
   });
 
@@ -86,7 +87,7 @@ function PortalContent() {
   }, [settingsReady, wallpaper, butterfliesEnabled, pinnedApps, portal.notify]);
 
   useEffect(() => {
-    if (tab === "economia" && suspended) {
+    if ((tab === "economia" || tab === "nequi") && suspended) {
       setTab("cedula");
     }
   }, [tab, suspended]);
@@ -175,6 +176,15 @@ function PortalContent() {
                   operateBank={portal.operateBank}
                   payInvoice={portal.payInvoice}
                   onTab={changeTab}
+                  onRefresh={portal.refreshCitizen}
+                />
+              )}
+              {tab === "nequi" && (
+                <NequiSection
+                  session={portal.session}
+                  citizen={portal.citizen}
+                  onTab={changeTab}
+                  onRefresh={portal.refreshCitizen}
                 />
               )}
               {tab === "google" && (

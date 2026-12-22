@@ -102,6 +102,29 @@ incorporar las tablas de este mercado en un entorno de despliegue, respalda
 primero la base de datos compartida y ejecuta `npm run db:sync` en ese entorno.
 No se debe crear una base de datos separada para el portal o el bot.
 
+## Elecciones, Nequi y Bancolombia
+
+Google incluye una página independiente de elecciones. Los ciudadanos votan con
+su sesión de Discord; cada cuenta puede votar una vez por elección. El voto es
+secreto por defecto y los resultados se publican al cerrar las urnas. El panel
+de creación y cierre requiere el rol `DISCORD_ROLE_ADMIN`.
+
+Nequi usa el número ya asignado a WhatsApp y transfiere entre esos números con
+el saldo bancario del personaje en la economía SQLite compartida con el bot.
+Bancolombia conserva ese mismo saldo, permite elegir la apariencia de tarjeta
+débito o crédito (sin línea de crédito adicional) y reclamar los sueldos. Cada
+cobro se habilita 72 horas después del anterior; se acumulan el sueldo base de
+Ciudadanos ($19.000.000 COP) y todos los sueldos cuyos roles de Discord estén
+asignados a la cuenta. Configura los roles con `DISCORD_ROLE_SALARY_JUDICIAL`,
+`DISCORD_ROLE_SALARY_ARMY`, `DISCORD_ROLE_SALARY_POLICE`,
+`DISCORD_ROLE_SALARY_FIREFIGHTERS`, `DISCORD_ROLE_SALARY_HEALTH` y
+`DISCORD_ROLE_SALARY_SECRETARIAT`. Cada variable admite varios IDs separados
+por comas.
+
+Antes de desplegar las elecciones y estas funciones financieras, haz una copia
+de seguridad del archivo SQLite compartido y ejecuta `npm run db:sync` en el
+entorno de destino. No apuntes estas aplicaciones a una base de datos separada.
+
 ## Instalación como aplicación
 
 El portal incluye una PWA instalable desde Chrome en Android y desde Safari en

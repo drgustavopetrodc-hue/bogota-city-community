@@ -317,6 +317,7 @@ export function useCitizen() {
     hasSecondCharacter,
     loading,
     message,
+    refreshCitizen,
     form,
     notify,
     updateForm,

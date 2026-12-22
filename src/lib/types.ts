@@ -3,6 +3,7 @@ export type Tab =
   | "google"
   | "whatsapp"
   | "economia"
+  | "nequi"
   | "cedula"
   | "ponal"
   | "movilidad"
@@ -34,6 +35,7 @@ export type VehicleInvoice = {
 };
 
 export type Citizen = {
+  id: string;
   phoneNumber?: string | null;
   nuip: string;
   nombres: string;
@@ -49,6 +51,7 @@ export type Citizen = {
   fechaExpiracion?: string;
   efectivo: number;
   banco: number;
+  bankCardType?: "DEBIT" | "CREDIT";
   multas: number;
   createdAt: string;
   transacciones: Transaction[];
