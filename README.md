@@ -125,6 +125,22 @@ Antes de desplegar las elecciones y estas funciones financieras, haz una copia
 de seguridad del archivo SQLite compartido y ejecuta `npm run db:sync` en el
 entorno de destino. No apuntes estas aplicaciones a una base de datos separada.
 
+## Anuncios de actualizaciones en Discord
+
+El workflow `.github/workflows/discord-updates.yml` publica en el canal
+`1571736056531783740` los cambios del bot y del portal que se suban a `main`.
+Incluye los mensajes de los commits y los archivos añadidos, modificados o
+eliminados; escribe el cuerpo del commit con el detalle funcional para que el
+anuncio explique lo incorporado, no solo el nombre técnico de los archivos.
+
+En GitHub, agrega `DISCORD_BOT_TOKEN` en **Settings → Secrets and variables →
+Actions → New repository secret**. El bot debe tener permiso para ver el canal
+y enviar mensajes. Para publicar manualmente el resumen de elecciones, Nequi y
+Bancolombia de esta actualización, abre **Actions → Anuncios de actualizaciones
+→ Run workflow** y usa el título y descripción detallada que vienen
+prellenados. El envío local también requiere `TOKEN` o `DISCORD_BOT_TOKEN`; no
+guardes el token en el repositorio ni lo compartas en el chat.
+
 ## Instalación como aplicación
 
 El portal incluye una PWA instalable desde Chrome en Android y desde Safari en

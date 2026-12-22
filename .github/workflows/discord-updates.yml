@@ -1,0 +1,61 @@
+name: Anuncios de actualizaciones
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "bot/**"
+      - "src/**"
+      - "public/**"
+      - "prisma/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.mjs"
+      - "tailwind.config.ts"
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Título del anuncio
+        required: true
+        default: Elecciones y aplicaciones financieras RP
+        type: string
+      details:
+        description: Descripción detallada del cambio
+        required: true
+        default: |
+          **Elecciones del servidor**
+          • Se añadió desde Google una página independiente para consultar elecciones y abrir el tarjetón.
+          • Cada cuenta de Discord puede votar una vez por elección. El voto es secreto por defecto y los resultados aparecen al cerrar las urnas; el personal con rol administrador puede gestionarlas.
+
+          **Nequi**
+          • Se añadió como aplicación independiente del escritorio.
+          • El número de Nequi coincide con el número de WhatsApp del personaje. Las transferencias buscan por ese número y debitan/acreditan el saldo bancario compartido con el bot.
+          • Los movimientos quedan registrados en el historial de ambas cuentas.
+
+          **Bancolombia y sueldos**
+          • Se puede elegir entre tarjeta débito y crédito de presentación visual; no se crea una línea de crédito.
+          • Se pueden reclamar sueldos cada 72 horas. Se suman los $19.000.000 COP base de Ciudadanos y todos los sueldos de roles configurados que tenga la cuenta.
+          • Los pagos se depositan en el banco compartido y se registran en el historial.
+        type: string
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publicar anuncio en Discord
+        run: node scripts/announce-update.js
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_UPDATES_CHANNEL_ID: "1571736056531783740"
+          ANNOUNCEMENT_TITLE: ${{ github.event.inputs.title }}
+          ANNOUNCEMENT_DETAILS: ${{ github.event.inputs.details }}
