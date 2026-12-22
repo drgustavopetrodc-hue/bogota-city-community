@@ -80,7 +80,8 @@ function splitMessage(message) {
   let current = [];
   for (const paragraph of message.replace(/\r\n/g, "\n").split(/\n{2,}/)) {
     const next = [...current, paragraph];
-    if (next.join("\n\n").length <= MAX_MESSAGE_LENGTH && next.length <= MAX_CONTAINER_COMPONENTS) {
+    const componentCount = next.length * 2 - 1;
+    if (next.join("\n\n").length <= MAX_MESSAGE_LENGTH && componentCount <= MAX_CONTAINER_COMPONENTS) {
       current = next;
       continue;
     }
@@ -100,11 +101,15 @@ function splitMessage(message) {
 
 function buildMessagePayload(content) {
   const textBlocks = content.split(/\n{2,}/).filter(Boolean);
+  const containerComponents = textBlocks.flatMap((text, index) => [
+    ...(index ? [{ type: 14, divider: true, spacing: 2 }] : []),
+    { type: 10, content: text.replace(/\r\n/g, "\n").replace(/\n/g, "  \n") },
+  ]);
   return {
     flags: COMPONENTS_V2_FLAG,
     components: [{
       type: 17,
-      components: textBlocks.map((text) => ({ type: 10, content: text })),
+      components: containerComponents,
     }],
     allowed_mentions: { parse: [] },
   };
