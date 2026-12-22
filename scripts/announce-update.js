@@ -8,6 +8,8 @@ try {
 
 const DEFAULT_CHANNEL_ID = "1571736056531783740";
 const MAX_MESSAGE_LENGTH = 1900;
+const MAX_CONTAINER_COMPONENTS = 10;
+const COMPONENTS_V2_FLAG = 1 << 15;
 
 function readPushCommits() {
   const eventPath = process.env.GITHUB_EVENT_PATH;
@@ -75,29 +77,45 @@ function buildMessage() {
 
 function splitMessage(message) {
   const chunks = [];
-  let current = "";
-  for (const paragraph of message.split("\n\n")) {
-    const next = current ? `${current}\n\n${paragraph}` : paragraph;
-    if (next.length <= MAX_MESSAGE_LENGTH) {
+  let current = [];
+  for (const paragraph of message.replace(/\r\n/g, "\n").split(/\n{2,}/)) {
+    const next = [...current, paragraph];
+    if (next.join("\n\n").length <= MAX_MESSAGE_LENGTH && next.length <= MAX_CONTAINER_COMPONENTS) {
       current = next;
       continue;
     }
-    if (current) chunks.push(current);
+    if (current.length) chunks.push(current.join("\n\n"));
     if (paragraph.length <= MAX_MESSAGE_LENGTH) {
-      current = paragraph;
+      current = [paragraph];
       continue;
     }
     for (let offset = 0; offset < paragraph.length; offset += MAX_MESSAGE_LENGTH) {
       chunks.push(paragraph.slice(offset, offset + MAX_MESSAGE_LENGTH));
     }
-    current = "";
+    current = [];
   }
-  if (current) chunks.push(current);
+  if (current.length) chunks.push(current.join("\n\n"));
   return chunks;
+}
+
+function buildMessagePayload(content) {
+  const textBlocks = content.split(/\n{2,}/).filter(Boolean);
+  return {
+    flags: COMPONENTS_V2_FLAG,
+    components: [{
+      type: 17,
+      components: textBlocks.map((text) => ({ type: 10, content: text })),
+    }],
+    allowed_mentions: { parse: [] },
+  };
 }
 
 async function main() {
   const messages = splitMessage(buildMessage());
+  if (process.argv.includes("--dry-run-json")) {
+    console.log(JSON.stringify(messages.map(buildMessagePayload), null, 2));
+    return;
+  }
   if (process.argv.includes("--dry-run")) {
     messages.forEach((message, index) => {
       if (index) console.log("\n--- mensaje siguiente ---\n");
@@ -117,7 +135,7 @@ async function main() {
         Authorization: `Bot ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify(buildMessagePayload(content)),
     });
     if (!response.ok) {
       const responseBody = await response.text();
