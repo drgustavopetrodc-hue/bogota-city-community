@@ -32,6 +32,13 @@ function textBlocksFromMessage(message) {
   return blocks;
 }
 
+function isGenericTitleBlock(block) {
+  const text = block.trim();
+  if (!text.startsWith('**') || !text.endsWith('**')) return false;
+  const title = text.slice(2, -2).trim();
+  return [...title].every((character) => '.-_… \t\r\n'.includes(character));
+}
+
 async function latestUpdateBlocks(client) {
   const channel = await client.channels.fetch(UPDATES_CHANNEL_ID);
   if (!channel?.isTextBased() || !channel.messages) {
@@ -39,10 +46,12 @@ async function latestUpdateBlocks(client) {
   }
 
   const history = await channel.messages.fetch({ limit: 10 });
-  const announcement = history.find((message) =>
-    message.author?.id === client.user.id &&
-    textBlocksFromMessage(message).some((text) => text.includes('Actualización de Bogotá RP')),
-  );
+  const announcement = history.find((message) => {
+    const blocks = textBlocksFromMessage(message);
+    return message.author?.id === client.user.id &&
+      blocks.some((text) => text.includes('Actualización de Bogotá RP')) &&
+      !blocks.some(isGenericTitleBlock);
+  });
   if (!announcement) return [];
 
   return textBlocksFromMessage(announcement)

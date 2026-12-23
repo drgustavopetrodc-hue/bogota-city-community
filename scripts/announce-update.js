@@ -37,8 +37,31 @@ function categoryForFiles(files) {
   if (paths.some((file) => file.startsWith("bot/"))) categories.push("Bot de Discord");
   if (paths.some((file) => file.startsWith("src/") || file.startsWith("public/"))) categories.push("Portal web");
   if (paths.some((file) => file.startsWith("prisma/"))) categories.push("Datos y esquema");
-  if (!categories.length) categories.push("Proyecto");
+  if (paths.some((file) => file.startsWith("scripts/") || file.startsWith(".github/workflows/"))) categories.push("Automatización");
+  if (!categories.length) categories.push("Bot y portal web");
   return categories.join(" · ");
+}
+
+function isGenericTitle(title) {
+  const normalized = title.trim().toLocaleLowerCase("es-CO");
+  return !normalized ||
+    /^[.\-_\s…]+$/u.test(normalized) ||
+    ["update", "updates", "actualizacion", "actualización", "cambio", "changes", "fix"].includes(normalized);
+}
+
+function automaticTitle(files) {
+  const paths = files.map((file) => file.toLocaleLowerCase("es-CO"));
+  if (paths.some((file) => file.endsWith("bot/lib/status-announcements.js"))) {
+    return "Avisos de mantenimiento y reinicio del bot";
+  }
+  if (paths.some((file) => file.endsWith("scripts/announce-update.js") || file === ".github/workflows/discord-updates.yml")) {
+    return "Mejoras en los anuncios automáticos de actualizaciones";
+  }
+  if (paths.some((file) => file.startsWith("bot/"))) return "Mejoras en el bot de Discord";
+  if (paths.some((file) => file.startsWith("src/") || file.startsWith("public/"))) return "Mejoras en el portal web";
+  if (paths.some((file) => file.startsWith("prisma/"))) return "Cambios en el esquema de datos";
+  if (paths.some((file) => file.startsWith("scripts/") || file.startsWith(".github/workflows/"))) return "Mejoras en la automatización del proyecto";
+  return "Actualizaciones del bot y del portal web";
 }
 
 function changedFiles(commit) {
@@ -73,10 +96,14 @@ function buildMessage() {
   ];
   for (const [index, commit] of commits.entries()) {
     const details = String(commit.message ?? "Actualización del proyecto").trim();
-    messageParts.push(`**${commits.length > 1 ? `Cambio ${index + 1}: ` : ""}${details.split(/\r?\n/)[0]}**`);
+    const changed = changedFiles(commit);
+    const commitTitle = details.split(/\r?\n/)[0].trim();
+    const title = isGenericTitle(commitTitle)
+      ? automaticTitle(changed.map((file) => file.file))
+      : commitTitle;
+    messageParts.push(`**${commits.length > 1 ? `Cambio ${index + 1}: ` : ""}${title}**`);
     const body = details.split(/\r?\n/).slice(1).join("\n").trim();
     if (body) messageParts.push(body);
-    const changed = changedFiles(commit);
     if (changed.length) {
       messageParts.push(changed.map(({ status, file }) => `• ${status}: \`${file}\``).join("\n"));
     }

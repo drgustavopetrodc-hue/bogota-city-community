@@ -8,6 +8,9 @@ export const SALARY_CATEGORIES = [
   { id: "health", label: "EMS / Salud", amount: 19_600_000, roleEnv: "DISCORD_ROLE_SALARY_HEALTH" },
   { id: "secretariat", label: "Secretaría", amount: 19_300_000, roleEnv: "DISCORD_ROLE_SALARY_SECRETARIAT" },
   { id: "citizens", label: "Ciudadanos", amount: 19_000_000, roleEnv: null },
+  { id: "boosterdel", label: "Booster Deluxe", amount: 8_600_000, roleEnv: "DISCORD_ROLE_SALARY_BOOSTER" },
+  { id: "boostersup", label: "Booster Supreme", amount: 19_300_000, roleEnv: "DISCORD_ROLE_SALARY_BOOSTER_SUP" },
+  { id: "boostervip", label: "Booster VIP", amount: 34_300_000, roleEnv: "DISCORD_ROLE_SALARY_BOOSTER_VIP" },
 ] as const;
 
 function configuredRoleIds(name: string) {
